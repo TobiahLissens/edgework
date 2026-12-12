@@ -321,3 +321,4 @@ p{margin:0}
 .toggle[aria-checked=true]{background:var(--ice)}
 .toggle[aria-checked=true]::after{transform:translateX(22px)}
 .quiz-fig .legend,.quiz-fig > p{display:none}
+.mini-fig{flex:none;margin-top:-6px}

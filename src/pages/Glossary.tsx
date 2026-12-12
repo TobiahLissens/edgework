@@ -7,7 +7,8 @@ import { useT } from '../i18n';
 import { search, suggest } from '../lib/search';
 import { lowestValue } from '../lib/value';
 import { useSettings } from '../lib/settings';
-import { Difficulty, Trace } from '../components/Trace';
+import { Difficulty } from '../components/Trace';
+import { ElementIcon } from '../components/ElementIcon';
 
 const CATS: (Category | 'all')[] = ['all', 'jump', 'spin', 'turn', 'step', 'sequence'];
 
@@ -141,7 +142,7 @@ function ElementCard({ e }: { e: Element }) {
             <><span className="name">{tl(e.name)}</span><span className="code">{e.code}</span></>
           )}
         </div>
-        <Trace d={e.trace} />
+        <ElementIcon el={e} />
       </div>
       <p className="sum">{tl(e.summary)}</p>
       <div className="meta">
