@@ -8,6 +8,7 @@ import { elementForCode, search, suggest } from './search';
 import { ELEMENTS, mirrorEdge } from '../data/elements';
 import { lowestValue } from './value';
 import { VARIANT_VIDEOS } from '../data/videos';
+import { makeRound } from './games';
 import { en } from '../i18n/en';
 import { nl } from '../i18n/nl';
 
@@ -99,16 +100,39 @@ describe('turn and step animation', () => {
   it('turns the skater half a revolution, with or against the curve', () => {
     for (const kind of ['three', 'bracket', 'rocker', 'counter'] as const) {
       const p = buildPath(kind);
-      const before = frameAt(p, (p.c0 - 1) / p.total, 'F').facing;
-      const mid = frameAt(p, (p.c0 + p.c1) / 2 / p.total, 'F').facing;
+      const before = frameAt(p, (p.c0 - 1) / p.total, 'R', 'F', 'O').facing;
+      const mid = frameAt(p, (p.c0 + p.c1) / 2 / p.total, 'R', 'F', 'O').facing;
       const delta = mid - before;
       expect(Math.sign(delta), kind).toBe(p.spin);
       expect(Math.abs(Math.abs(delta) - 90), kind).toBeLessThan(15);
     }
   });
+  it('keeps the free foot on its own side of the body (left foot on the left) in every variant', () => {
+    const kinds = ['three', 'bracket', 'rocker', 'counter', 'mohawk', 'choctaw'] as const;
+    for (const kind of kinds) for (const foot of ['L', 'R'] as const) for (const dir of ['F', 'B'] as const) for (const edge of ['O', 'I'] as const) {
+      const p = buildPath(kind);
+      const cw = isClockwise(foot, dir, edge);
+      for (let k = 0; k <= 40; k++) {
+        const f = frameAt(p, k / 40, foot, dir, edge);
+        // Screen space: counter-clockwise variants are drawn mirrored top to bottom.
+        const sy = (y: number) => (cw ? y : 200 - y);
+        const face = ((cw ? f.facing : -f.facing) * Math.PI) / 180;
+        const left = [Math.sin(face), -Math.cos(face)]; // y points down on screen
+        const d = [f.freeX - f.x, sy(f.freeY) - sy(f.y)];
+        const onLeft = d[0] * left[0] + d[1] * left[1];
+        const label = `${kind} ${foot}${dir}${edge} t=${k / 40}`;
+        expect(Math.sign(onLeft), label).toBe(f.freeFoot === 'L' ? 1 : -1);
+        expect(f.freeFoot, label).not.toBe(f.skatingFoot);
+      }
+    }
+  });
+  it('switches the skating foot in a step but not in a turn', () => {
+    expect(frameAt(buildPath('mohawk'), 1, 'L', 'F', 'I').skatingFoot).toBe('R');
+    expect(frameAt(buildPath('three'), 1, 'L', 'F', 'I').skatingFoot).toBe('L');
+  });
   it('faces backward after a forward turn', () => {
     const p = buildPath('three');
-    const end = frameAt(p, 1, 'F');
+    const end = frameAt(p, 1, 'R', 'F', 'O');
     const travelEnd = Math.atan2(p.pts.at(-1)![1] - p.pts.at(-2)![1], p.pts.at(-1)![0] - p.pts.at(-2)![0]) * 180 / Math.PI;
     expect(Math.abs(((end.facing - travelEnd) % 360 + 360) % 360 - 180)).toBeLessThan(1);
   });
@@ -150,5 +174,17 @@ describe('content', () => {
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{11}$/);
     const perElement = ELEMENTS.flatMap((e) => (e.videos ?? []).map((v) => v.id));
     expect(new Set(perElement).size).toBe(perElement.length);
+  });
+  it('Higher or Lower compares elements with close values, getting closer through the round', () => {
+    for (let run = 0; run < 20; run++) {
+      const round = makeRound('value');
+      expect(round).toHaveLength(10);
+      round.forEach((q, i) => {
+        const [a, b] = q.prompt.pair!.map((c) => baseValue(c)!);
+        const tol = 0.25 - 0.2 * (i / 9);
+        expect(Math.abs(a - b), `${q.prompt.pair} q${i}`).toBeLessThanOrEqual(Math.max(0.1, Math.max(a, b) * tol) + 1e-9);
+        expect(q.answer).toBe(a === b ? '=' : a > b ? q.prompt.pair![0] : q.prompt.pair![1]);
+      });
+    }
   });
 });

@@ -14,6 +14,10 @@ export function canonical(code: string): string | undefined {
   return lower.get(code.toLowerCase());
 }
 
+export function allCodes(): string[] {
+  return Object.keys(values);
+}
+
 export function row(code: string): SovRow | undefined {
   return values[code];
 }

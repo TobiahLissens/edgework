@@ -56,11 +56,9 @@ export function BladeAnimation({ kind, foot, dir, edge, variantLabel }: { kind: 
   }, []);
 
   const path = buildPath(kind);
-  const f = frameAt(path, time, dir);
+  const f = frameAt(path, time, foot, dir, edge);
   const cw = isClockwise(foot, dir, edge);
   const exit = exitOf(kind, foot, dir, edge);
-  const skatingFoot: Foot = path.twoFeet && f.turned ? exit.foot : foot;
-  const freeFoot: Foot = skatingFoot === 'L' ? 'R' : 'L';
   const code = f.turned ? exit.foot + exit.dir + exit.edge : foot + dir + edge;
   const labelY = Math.min(218, Math.max(-8, cw ? f.labelY : 200 - f.labelY + 10));
   const split = path.twoFeet ? splitTrace(path, time) : null;
@@ -78,13 +76,13 @@ export function BladeAnimation({ kind, foot, dir, edge, variantLabel }: { kind: 
           ) : (
             <path d={f.trace} stroke="var(--ice)" fill="none" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
           )}
-          <g transform={`translate(${f.freeX.toFixed(1)} ${f.freeY.toFixed(1)}) rotate(${f.facing.toFixed(1)}) scale(1.05)`} opacity="0.6">
-            <path d={BOOT} fill={color(freeFoot)} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="3 3" />
+          <g transform={`translate(${f.freeX.toFixed(1)} ${f.freeY.toFixed(1)}) rotate(${f.freeFacing.toFixed(1)}) scale(1.05)`} opacity="0.6">
+            <path d={BOOT} fill={color(f.freeFoot)} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="3 3" />
             <path d="M9 -4 L14 0 L9 4" stroke="var(--bg)" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </g>
           <g transform={`translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.facing.toFixed(1)}) scale(1.25)`}>
             <path d="M-21 0 H23" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
-            <path d={BOOT} fill={color(skatingFoot)} stroke="var(--ink)" strokeWidth="1.5" />
+            <path d={BOOT} fill={color(f.skatingFoot)} stroke="var(--ink)" strokeWidth="1.5" />
             <path d="M9 -4 L14 0 L9 4" stroke="var(--bg)" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </g>
         </g>

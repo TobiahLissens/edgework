@@ -24,8 +24,8 @@ export interface Path {
   ghost: string;
   /** +1 rotates with the entry curve (clockwise on screen), -1 against it. */
   spin: 1 | -1;
-  /** Which way, in y, the free foot moves to sit beside the skating foot at the turn. */
-  freeSide: 1 | -1;
+  /** Which side of the path (in y) the label goes: away from the cusp. */
+  labelSide: 1 | -1;
   twoFeet: boolean;
 }
 
@@ -34,13 +34,13 @@ const ARCH_OUT: Seg = ['C', [270, 50], [330, 54], [410, 82], [490, 172]];
 const S_IN: Seg = ['C', [30, 186], [100, 126], [180, 110], [250, 110]];
 const S_OUT: Seg = ['C', [270, 110], [340, 110], [420, 90], [490, 30]];
 
-const SPECS: Record<AnimKind, { segs: Seg[]; spin: 1 | -1; freeSide: 1 | -1; twoFeet: boolean }> = {
-  three: { segs: [ARCH_IN, ['L', [250, 50], [260, 74]], ['L', [260, 74], [270, 50]], ARCH_OUT], spin: 1, freeSide: -1, twoFeet: false },
-  bracket: { segs: [ARCH_IN, ['L', [250, 50], [260, 26]], ['L', [260, 26], [270, 50]], ARCH_OUT], spin: -1, freeSide: 1, twoFeet: false },
-  rocker: { segs: [S_IN, ['L', [250, 110], [260, 134]], ['L', [260, 134], [270, 110]], S_OUT], spin: 1, freeSide: -1, twoFeet: false },
-  counter: { segs: [S_IN, ['L', [250, 110], [260, 86]], ['L', [260, 86], [270, 110]], S_OUT], spin: -1, freeSide: 1, twoFeet: false },
-  mohawk: { segs: [ARCH_IN, ['L', [250, 50], [270, 50]], ARCH_OUT], spin: 1, freeSide: -1, twoFeet: true },
-  choctaw: { segs: [S_IN, ['L', [250, 110], [270, 110]], S_OUT], spin: 1, freeSide: -1, twoFeet: true }
+const SPECS: Record<AnimKind, { segs: Seg[]; spin: 1 | -1; labelSide: 1 | -1; twoFeet: boolean }> = {
+  three: { segs: [ARCH_IN, ['L', [250, 50], [260, 74]], ['L', [260, 74], [270, 50]], ARCH_OUT], spin: 1, labelSide: -1, twoFeet: false },
+  bracket: { segs: [ARCH_IN, ['L', [250, 50], [260, 26]], ['L', [260, 26], [270, 50]], ARCH_OUT], spin: -1, labelSide: 1, twoFeet: false },
+  rocker: { segs: [S_IN, ['L', [250, 110], [260, 134]], ['L', [260, 134], [270, 110]], S_OUT], spin: 1, labelSide: -1, twoFeet: false },
+  counter: { segs: [S_IN, ['L', [250, 110], [260, 86]], ['L', [260, 86], [270, 110]], S_OUT], spin: -1, labelSide: 1, twoFeet: false },
+  mohawk: { segs: [ARCH_IN, ['L', [250, 50], [270, 50]], ARCH_OUT], spin: 1, labelSide: -1, twoFeet: true },
+  choctaw: { segs: [S_IN, ['L', [250, 110], [270, 110]], S_OUT], spin: 1, labelSide: -1, twoFeet: true }
 };
 
 const cache = new Map<AnimKind, Path>();
@@ -87,7 +87,7 @@ export function buildPath(kind: AnimKind): Path {
     c1,
     ghost: 'M' + pts.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'),
     spin: spec.spin,
-    freeSide: spec.freeSide,
+    labelSide: spec.labelSide,
     twoFeet: spec.twoFeet
   };
   cache.set(kind, path);
@@ -137,8 +137,12 @@ export interface Frame {
   x: number;
   y: number;
   facing: number;
+  /** The foot off the ice: where it is and which way it points. */
   freeX: number;
   freeY: number;
+  freeFacing: number;
+  skatingFoot: Foot;
+  freeFoot: Foot;
   trace: string;
   /** Past the middle of the turn or foot change. */
   turned: boolean;
@@ -146,37 +150,64 @@ export interface Frame {
   labelY: number;
 }
 
-export function frameAt(path: Path, t: number, dir: Dir): Frame {
+const smooth = (x: number) => {
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+};
+
+export function frameAt(path: Path, t: number, foot: Foot, dir: Dir, edge: Edge): Frame {
   const tt = Math.min(1, Math.max(0, t));
   const L = tt * path.total;
   const { p, i } = posAt(path, L);
   const travel = angle(path.pts[i], path.pts[i + 1]);
   const fwd = dir === 'F';
+  const mid = (path.c0 + path.c1) / 2;
+  const turned = L > mid;
+
+  // Facing at the moment the turn or step starts.
+  const j = path.pts.findIndex((_, k) => path.cum[k] >= path.c0);
+  const startTravel = angle(path.pts[Math.max(0, j - 1)], path.pts[j]);
+  const start = fwd ? startTravel : startTravel + 180;
+
   let facing: number;
   if (L <= path.c0) facing = fwd ? travel : travel + 180;
   else if (L >= path.c1) facing = fwd ? travel + 180 : travel;
-  else {
-    // Rotate through the turn from the entry facing, with or against the curve.
-    const j = path.pts.findIndex((_, k) => path.cum[k] >= path.c0);
-    const startTravel = angle(path.pts[Math.max(0, j - 1)], path.pts[j]);
-    const start = fwd ? startTravel : startTravel + 180;
-    const k = (L - path.c0) / (path.c1 - path.c0);
-    facing = start + 180 * k * path.spin;
+  else if (path.twoFeet) facing = turned ? start + 180 * path.spin : start; // a step changes feet, it does not pivot
+  else facing = start + 180 * ((L - path.c0) / (path.c1 - path.c0)) * path.spin;
+
+  const cw = isClockwise(foot, dir, edge);
+  const exit = exitOf(path.kind, foot, dir, edge);
+  const skatingFoot: Foot = path.twoFeet && turned ? exit.foot : foot;
+  const freeFoot: Foot = skatingFoot === 'L' ? 'R' : 'L';
+
+  // The free foot trails along the tracing (behind a forward skater, in front of a backward one)
+  // and comes in beside the skating foot for the turn.
+  const ease = smooth(Math.abs(L - mid) / 70);
+  const back = posAt(path, L - 34 * ease).p;
+  // A left foot is on the skater's left. Counter-clockwise variants are drawn mirrored, which swaps sides.
+  const side = (freeFoot === 'L' ? 1 : -1) * (cw ? 1 : -1);
+  const width = path.twoFeet ? 6 + 6 * ease : 12;
+  const rad = (facing * Math.PI) / 180;
+  const freeX = back[0] + Math.sin(rad) * width * side;
+  const freeY = back[1] - Math.cos(rad) * width * side;
+
+  // In a step the next foot turns out before it is put down (heel to instep),
+  // and the foot that left the ice turns back in afterwards.
+  let freeFacing = facing;
+  if (path.twoFeet) {
+    freeFacing = turned
+      ? facing - 180 * path.spin * (1 - smooth((L - path.c1) / 60))
+      : facing + 180 * path.spin * smooth((L - (path.c0 - 60)) / 60);
   }
-  const mid = (path.c0 + path.c1) / 2;
-  const near = Math.min(1, Math.abs(L - mid) / 70);
-  const ease = near * near * (3 - 2 * near);
-  const fp = posAt(path, L - 38 * ease).p;
-  const freeY = fp[1] + 17 * (1 - ease) * path.freeSide;
 
   let trace = 'M' + path.pts[0][0].toFixed(1) + ' ' + path.pts[0][1].toFixed(1);
-  for (let j = 1; j <= i; j++) trace += ' L' + path.pts[j][0].toFixed(1) + ' ' + path.pts[j][1].toFixed(1);
+  for (let k = 1; k <= i; k++) trace += ' L' + path.pts[k][0].toFixed(1) + ' ' + path.pts[k][1].toFixed(1);
   trace += ' L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
 
   // Keep the label clear of the boot, which is longest vertically when it faces up or down.
-  const off = 28 + 18 * Math.abs(Math.sin((facing * Math.PI) / 180));
-  const labelY = path.freeSide < 0 ? p[1] - off : p[1] + off + 8;
-  return { x: p[0], y: p[1], facing, freeX: fp[0], freeY, trace, turned: L > mid, labelY };
+  const off = 30 + 18 * Math.abs(Math.sin(rad));
+  const labelY = path.labelSide < 0 ? p[1] - off : p[1] + off + 8;
+  return { x: p[0], y: p[1], facing, freeX, freeY, freeFacing, skatingFoot, freeFoot, trace, turned, labelY };
 }
 
 /** Where a step's first foot stops drawing and the second foot's tracing begins. */

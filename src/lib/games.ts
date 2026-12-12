@@ -1,5 +1,5 @@
 import { ELEMENTS } from '../data/elements';
-import { baseValue, exists, jumpCode, spinCode, type Jump, type Level } from './sov';
+import { allCodes, baseValue, exists, jumpCode, spinCode, type Jump, type Level } from './sov';
 
 export type GameId = 'jump' | 'code' | 'value';
 export const GAMES: GameId[] = ['jump', 'code', 'value'];
@@ -81,16 +81,45 @@ export function codeQuestion(): Question {
   return { prompt: { code }, options, answer: code };
 }
 
-export function valueQuestion(): Question {
-  let a = randomCode(), b = randomCode();
-  for (let i = 0; i < 10 && a === b; i++) b = randomCode();
-  const va = baseValue(a) ?? 0, vb = baseValue(b) ?? 0;
-  const answer = va === vb ? '=' : va > vb ? a : b;
-  return { prompt: { pair: [a, b] }, options: [a, b, '='], answer };
+/** Single skating codes with a value, for comparisons: jumps (with calls), spins, sequences. */
+let valuePool: { code: string; bv: number }[] | null = null;
+function pool() {
+  if (!valuePool) {
+    valuePool = allCodes()
+      .filter((c) => /^[1-4](T|S|Lo|F|Lz|A)(e|!)?(q|<<|<)?$/.test(c) || /^F?C?(U|S|C|L|Co)Sp[B1-4]$/.test(c) || /^StSq[B1-4]$/.test(c) || c === 'ChSq1' || c === 'ChSp1')
+      .map((code) => ({ code, bv: baseValue(code) ?? 0 }))
+      .filter((x) => x.bv > 0);
+  }
+  return valuePool;
+}
+
+const family = (c: string) => (/Sp/.test(c) ? 'spin' : /Sq/.test(c) ? 'seq' : c.replace(/^\d/, '').replace(/[e!q<]+$/, ''));
+
+/**
+ * Two elements with close base values. The gap narrows as the round goes on:
+ * about 25% apart for the first question, about 5% by the last. Pairs of the same
+ * kind of element are avoided so the answer isn't just "more rotations".
+ */
+export function valueQuestion(index = 0, total = 10): Question {
+  const all = pool();
+  const tolerance = 0.25 - 0.2 * (total > 1 ? index / (total - 1) : 0);
+  for (let tries = 0; tries < 60; tries++) {
+    const a = rand(all);
+    const close = all.filter((b) => b.code !== a.code && family(b.code) !== family(a.code) && Math.abs(b.bv - a.bv) <= Math.max(0.1, a.bv * tolerance));
+    // Sometimes offer an exact tie, so "worth the same" is a real option.
+    const ties = close.filter((b) => b.bv === a.bv);
+    const pickFrom = ties.length && Math.random() < 0.15 ? ties : close.filter((b) => b.bv !== a.bv);
+    if (!pickFrom.length) continue;
+    const b = rand(pickFrom);
+    const pair: [string, string] = Math.random() < 0.5 ? [a.code, b.code] : [b.code, a.code];
+    const answer = a.bv === b.bv ? '=' : a.bv > b.bv ? a.code : b.code;
+    return { prompt: { pair }, options: [...pair, '='], answer };
+  }
+  return { prompt: { pair: ['3Lz', '3F'] }, options: ['3Lz', '3F', '='], answer: '3Lz' };
 }
 
 export function makeRound(game: GameId, n = 10): Question[] {
-  const gen = game === 'jump' ? jumpQuestion : game === 'code' ? codeQuestion : valueQuestion;
+  const gen = game === 'jump' ? jumpQuestion : game === 'code' ? codeQuestion : () => valueQuestion(qs.length, n);
   const qs: Question[] = [];
   let guard = 0;
   while (qs.length < n && guard++ < 200) {
