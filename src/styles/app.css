@@ -465,3 +465,15 @@ p{margin:0}
   .pl-table td.c-bv{white-space:normal;min-width:0}
   .pl-table .c-goe{white-space:nowrap}
 }
+.vbar{display:flex;height:5px;margin-top:6px;border-radius:999px;background:var(--raised);overflow:hidden;max-width:220px}
+.vbar i{display:block;height:100%}
+.vbar i.plus{opacity:.45}
+.vbar i.minus{background:repeating-linear-gradient(45deg,var(--rose) 0 3px,transparent 3px 6px)}
+.pl-table th.c-code .vbar{width:100%}
+.comp-bars{display:flex;flex-direction:column;gap:10px;padding-top:14px;margin-top:4px;border-top:1px solid var(--line)}
+.comp-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
+.comp-name{font-weight:600}
+.comp-val{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.comp-track{grid-column:1/-1;height:8px;border-radius:999px;background:var(--raised);overflow:hidden}
+.comp-track i{display:block;height:100%;border-radius:999px}
+@media (max-width:640px){.pl-table th.c-code .vbar{max-width:none}}

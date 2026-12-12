@@ -48,9 +48,37 @@ export function RulesPanel({ p, change }: { p: Program; change: Change }) {
   );
 }
 
+const GROUPS = [
+  { kind: 'jump', key: 'pl.comp.jumps', colour: 'var(--ice)' },
+  { kind: 'spin', key: 'pl.comp.spins', colour: 'var(--lilac)' },
+  { kind: 'stsq', key: 'pl.comp.steps', colour: 'var(--teal)' },
+  { kind: 'chsq', key: 'pl.comp.choreo', colour: 'var(--gold)' }
+] as const;
+
+/** Bar for one element: base value, then GOE on top (or eaten away when negative), against the biggest element. */
+export function ValueBar({ bv, goe, max, colour }: { bv: number; goe: number; max: number; colour: string }) {
+  if (max <= 0) return null;
+  const base = Math.max(0, Math.min(bv, bv + goe));
+  const plus = Math.max(0, goe);
+  const minus = Math.max(0, -goe);
+  const pct = (v: number) => (v / max) * 100 + '%';
+  return (
+    <span className="vbar" aria-hidden="true">
+      <i style={{ width: pct(base), background: colour }} />
+      {plus > 0 && <i className="plus" style={{ width: pct(plus), background: colour }} />}
+      {minus > 0 && <i className="minus" style={{ width: pct(minus) }} />}
+    </span>
+  );
+}
+
 export function ScorePanel({ p }: { p: Program }) {
   const { t } = useT();
-  const { tot } = useScores(p);
+  const { tot, byRow } = useScores(p);
+  const groups = GROUPS.map((g) => {
+    const rows = [...byRow.values()].filter((r) => r.s.kind === g.kind);
+    return { ...g, n: rows.length, points: rows.reduce((a, r) => a + r.points, 0) };
+  }).filter((g) => g.n > 0);
+  const top = Math.max(0.01, ...groups.map((g) => g.points));
   if (p.segment === 'show') {
     const moves = p.items.filter((i) => i.free).length;
     return (
@@ -66,6 +94,18 @@ export function ScorePanel({ p }: { p: Program }) {
       <span className="seg-label">{t('calc.tech')}</span>
       <span className="pl-big">{tot.tes.toFixed(2)}</span>
       <span className="small muted">{t('calc.techSub', { bv: tot.bv.toFixed(2), goe: fmt(tot.goe, true) })}</span>
+      {groups.length > 0 && (
+        <div className="comp-bars">
+          <span className="seg-label">{t('pl.comp.title')}</span>
+          {groups.map((g) => (
+            <div key={g.kind} className="comp-row">
+              <span className="comp-name">{t(g.key)} <span className="muted">· {g.n}</span></span>
+              <span className="comp-val">{g.points.toFixed(2)} <span className="muted">{tot.tes > 0 ? Math.round((g.points / tot.tes) * 100) : 0}%</span></span>
+              <span className="comp-track" aria-hidden="true"><i style={{ width: (g.points / top) * 100 + '%', background: g.colour }} /></span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -75,6 +115,7 @@ export function ListView({ p, change, say }: { p: Program; change: Change; say: 
   const [draft, setDraft] = useState('');
   const [error, setError] = useState(false);
   const { tot, byRow, scored } = useScores(p);
+  const maxPts = Math.max(0, ...[...byRow.values()].map((r) => Math.max(r.points, (r.bonus ? r.s.bv * 1.1 : r.s.bv))));
   const times = startTimes(p);
   const timed = p.items.some((i) => i.t !== undefined) || !!p.music;
   const show = p.segment === 'show';
@@ -172,6 +213,7 @@ export function ListView({ p, change, say }: { p: Program; change: Change; say: 
                       <span className="kind-dot" style={{ background: colourOf(it) }} aria-hidden="true" />
                       {it.free ? <span>{it.code} <span className="tag">{t('pl.move')}</span></span> : <span style={{ fontWeight: 700 }}>{sc?.s.code ?? it.code}</span>}
                       {sc?.s.kind === 'unknown' && <span className="tag bad">{t('pl.unknown')}</span>}
+                      {sc && sc.s.kind !== 'unknown' && !show && <ValueBar bv={sc.bonus ? sc.s.bv * 1.1 : sc.s.bv} goe={sc.s.goe} max={maxPts} colour={colourOf(it)} />}
                     </th>
                     {timed && <td className="num c-at muted">{clock(times[i])}</td>}
                     {!show && (
