@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { localize } from '../lib/paths';
 import { useT } from '../i18n';
 import { useSettings, type Theme } from '../lib/settings';
 import { resetStats } from '../lib/games';
@@ -13,8 +15,9 @@ const THEMES: { id: Theme; bg: string; accent: string }[] = [
 ];
 
 export function Settings() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { settings, update } = useSettings();
+  const navigate = useNavigate();
   const [cleared, setCleared] = useState(false);
   return (
     <div className="wrap page">
@@ -36,7 +39,7 @@ export function Settings() {
         </div>
         <div className="card set-row">
           <span className="t">{t('set.lang')}</span>
-          <Segmented label={t('set.lang')} value={settings.lang} onChange={(v) => update({ lang: v })} options={[{ value: 'en', label: 'English' }, { value: 'nl', label: 'Nederlands' }]} />
+          <Segmented label={t('set.lang')} value={lang} onChange={(v) => { update({ lang: v }); navigate(localize('/settings/', v), { replace: true }); }} options={[{ value: 'en', label: 'English' }, { value: 'nl', label: 'Nederlands' }]} />
         </div>
         <div className="card set-row">
           <div className="stack" style={{ gap: 2 }}>

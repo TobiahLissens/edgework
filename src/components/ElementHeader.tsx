@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { byId, type Element } from '../data/elements';
 import { useT } from '../i18n';
+import { catPath, elementPath } from '../lib/paths';
 
 export function ElementHeader({ el, code, kicker }: { el: Element; code?: string; kicker?: string }) {
-  const { t, tl } = useT();
+  const { t, tl, to } = useT();
   return (
     <>
-      <Link to={'/?cat=' + el.category} className="back">
+      <Link to={to(catPath(el.category))} className="back">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
         {t(('cat.' + el.category) as 'cat.jump')}
       </Link>
@@ -23,20 +24,21 @@ export function ElementHeader({ el, code, kicker }: { el: Element; code?: string
 }
 
 export function Related({ ids }: { ids?: string[] }) {
-  const { t, tl } = useT();
+  const { t } = useT();
   if (!ids?.length) return null;
   return (
     <section className="stack">
       <h2 className="h2">{t('el.related')}</h2>
       <div className="row" style={{ gap: 8 }}>
-        {ids.map((id) => <RelatedChip key={id} id={id} tl={tl} />)}
+        {ids.map((id) => <RelatedChip key={id} id={id} />)}
       </div>
     </section>
   );
 }
 
-function RelatedChip({ id, tl }: { id: string; tl: ReturnType<typeof useT>['tl'] }) {
+function RelatedChip({ id }: { id: string }) {
+  const { tl, to } = useT();
   const e = byId(id);
   if (!e) return null;
-  return <Link to={'/element/' + id} className="chip" style={{ textDecoration: 'none' }}>{tl(e.name)}</Link>;
+  return <Link to={to(elementPath(e))} className="chip" style={{ textDecoration: 'none' }}>{tl(e.name)}</Link>;
 }

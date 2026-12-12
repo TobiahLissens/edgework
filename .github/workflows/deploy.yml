@@ -26,8 +26,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Where the site is served: base_path is '/edgework' on the project site and empty on a
+      # custom domain such as edgework.eu, so the build follows the Pages setting by itself.
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: npm run build
-      - uses: actions/configure-pages@v5
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

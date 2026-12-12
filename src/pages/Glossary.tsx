@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { catPath, CATEGORIES, elementPath } from '../lib/paths';
 import { ELEMENTS, type Category } from '../data/elements';
 import { useT } from '../i18n';
 import { search, suggest } from '../lib/search';
@@ -21,12 +22,11 @@ function FigureEight() {
   );
 }
 
-export function Glossary() {
-  const { t, tl } = useT();
+export function Glossary({ cat = 'all' }: { cat?: Category | 'all' }) {
+  const { t, tl, to } = useT();
   const { settings } = useSettings();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const cat = (params.get('cat') as Category | null) ?? 'all';
   const [draft, setDraft] = useState(q);
 
   const set = (patch: Record<string, string>) => {
@@ -40,6 +40,10 @@ export function Glossary() {
     return search(q, inCat);
   }, [q, cat]);
   const suggestions = results.length === 0 ? suggest(q) : [];
+  // Old ?cat= links move to the category's own address.
+  const oldCat = params.get('cat') as Category | null;
+  if (oldCat && CATEGORIES.includes(oldCat)) return <Navigate to={to(catPath(oldCat)) + (q ? '?q=' + encodeURIComponent(q) : '')} replace />;
+  const keepQuery = q ? '?q=' + encodeURIComponent(q) : '';
 
   return (
     <div className="wrap">
@@ -68,9 +72,9 @@ export function Glossary() {
       <section className="page">
         <div className="filters" role="group" aria-label={t('nav.glossary')}>
           {CATS.map((c) => (
-            <button key={c} type="button" className="chip" aria-pressed={c === cat} onClick={() => set({ cat: c === 'all' ? '' : c })}>
+            <Link key={c} to={to(catPath(c)) + keepQuery} replace className="chip" aria-current={c === cat ? 'page' : undefined} style={{ textDecoration: 'none' }}>
               {t(('cat.' + c) as 'cat.all')}
-            </button>
+            </Link>
           ))}
           <span className="small muted" style={{ marginLeft: 'auto' }} aria-live="polite">{t('home.count', { n: results.length })}</span>
         </div>
@@ -83,19 +87,19 @@ export function Glossary() {
               <p>
                 {t('home.didYouMean')}{' '}
                 {suggestions.map((s, i) => (
-                  <span key={s.id}>{i > 0 && ', '}<Link to={'/element/' + s.id}>{tl(s.name)}</Link></span>
+                  <span key={s.id}>{i > 0 && ', '}<Link to={to(elementPath(s))}>{tl(s.name)}</Link></span>
                 ))}
                 ?
               </p>
             )}
-            <button type="button" className="btn ghost" onClick={() => { setDraft(''); set({ q: '', cat: '' }); }}>{t('home.clear')}</button>
+            <button type="button" className="btn ghost" onClick={() => { setDraft(''); set({ q: '' }); }}>{t('home.clear')}</button>
           </div>
         ) : (
           <div className="grid">
             {results.map((e) => {
               const v = lowestValue(e);
               return (
-                <Link key={e.id} to={'/element/' + e.id} className="card el-card">
+                <Link key={e.id} to={to(elementPath(e))} className="card el-card">
                   <div className="top-row">
                     <div className="stack" style={{ gap: 4 }}>
                       <span className="cat">{t(('cat1.' + e.category) as 'cat1.jump')}</span>

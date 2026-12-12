@@ -1,3 +1,4 @@
+import { elementPath } from '../lib/paths';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { byId } from '../data/elements';
 import { useT } from '../i18n';
@@ -17,9 +18,9 @@ function Medal({ color }: { color: string }) {
 }
 
 export function Results() {
-  const { t, tl, lang } = useT();
+  const { t, tl, lang, to } = useT();
   const state = useLocation().state as ResultState | null;
-  if (!state) return <Navigate to="/games" replace />;
+  if (!state) return <Navigate to={to('/games/')} replace />;
   const { game, log, bestStreak, seconds, newBest } = state;
   const score = log.filter((a) => a.answer === a.given).length;
   const medal = score >= 8 ? 'gold' : score >= 6 ? 'silver' : score >= 4 ? 'bronze' : 'none';
@@ -44,7 +45,7 @@ export function Results() {
     <div className="wrap page">
       <div className="quiz">
         <div className="quiz-top">
-          <Link to="/games" className="back">← {t('quiz.quit')}</Link>
+          <Link to={to('/games/')} className="back">← {t('quiz.quit')}</Link>
           <strong>{t(`games.${game}.title` as 'games.jump.title')}</strong>
           <span className="chip">{t('quiz.pts', { n: score })}</span>
         </div>
@@ -84,9 +85,9 @@ export function Results() {
           )}
         </div>
         <div className="row">
-          <Link to={'/play/' + game} className="btn">{t('res.again')}</Link>
-          {study && <Link to={'/element/' + study.id} className="btn ghost">{t('res.study', { name: tl(study.name) })}</Link>}
-          <Link to="/games" className="btn ghost">{t('res.all')}</Link>
+          <Link to={to('/play/' + game + '/')} className="btn">{t('res.again')}</Link>
+          {study && <Link to={to(elementPath(study))} className="btn ghost">{t('res.study', { name: tl(study.name) })}</Link>}
+          <Link to={to('/games/')} className="btn ghost">{t('res.all')}</Link>
         </div>
       </div>
     </div>

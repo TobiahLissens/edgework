@@ -12,7 +12,7 @@ export interface ResultState { game: GameId; log: AnswerLog[]; bestStreak: numbe
 
 export function Quiz() {
   const { game = 'jump' } = useParams() as { game: GameId };
-  const { t, tl, lang } = useT();
+  const { t, tl, lang, to } = useT();
   const navigate = useNavigate();
   const questions = useMemo<Question[]>(() => makeRound(game), [game]);
   const [i, setI] = useState(0);
@@ -50,7 +50,7 @@ export function Quiz() {
     const finalScore = log.filter((a) => a.answer === a.given).length;
     const { newBest } = saveResult(game, finalScore, bestStreak);
     const state: ResultState = { game, log, bestStreak, seconds: Math.round((Date.now() - started.current) / 1000), newBest };
-    navigate('/results', { state, replace: true });
+    navigate(to('/results/'), { state, replace: true });
   };
 
   const right = given !== null && given === q.answer;
@@ -60,7 +60,7 @@ export function Quiz() {
     <div className="wrap page">
       <div className="quiz">
         <div className="quiz-top">
-          <Link to="/games" className="back">← {t('quiz.quit')}</Link>
+          <Link to={to('/games/')} className="back">← {t('quiz.quit')}</Link>
           <strong>{title}</strong>
           <span className="chip" aria-live="polite">{t('quiz.pts', { n: score })}</span>
         </div>

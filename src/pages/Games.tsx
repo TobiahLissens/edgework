@@ -5,7 +5,7 @@ import { GAMES, loadStats } from '../lib/games';
 const MARK = { jump: 'Lz', code: '3A<', value: '>' } as const;
 
 export function Games() {
-  const { t } = useT();
+  const { t, to } = useT();
   const stats = loadStats();
   return (
     <div className="wrap page">
@@ -23,7 +23,7 @@ export function Games() {
               <h3>{t(`games.${g}.title` as 'games.jump.title')}</h3>
               <p className="muted">{t(`games.${g}.desc` as 'games.jump.desc')}</p>
               <span className="small muted">{s ? t('games.best', { n: s.best }) : t('games.noBest')}</span>
-              <Link to={'/play/' + g} className="btn" style={{ alignSelf: 'flex-start' }}>{t('games.play')}</Link>
+              <Link to={to('/play/' + g + '/')} className="btn" style={{ alignSelf: 'flex-start' }}>{t('games.play')}</Link>
             </div>
           );
         })}

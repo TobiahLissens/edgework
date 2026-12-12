@@ -12,6 +12,8 @@ import { makeRound } from './games';
 import { en } from '../i18n/en';
 import { groundOffset, jumpTimeline, labelAt, poseAt, sceneAt, spinTimeline, type FigureJump } from './figure';
 import { nl } from '../i18n/nl';
+import { allPaths, headHtml, pageMeta } from './seo';
+import { elementPath, localize, splitLang } from './paths';
 
 describe('ISU scale of values 2026-27', () => {
   it('has the official base values', () => {
@@ -236,5 +238,45 @@ describe('side-view figure', () => {
         }
       }
     }
+  });
+});
+
+describe('addresses and search-engine tags', () => {
+  const site = 'https://example.org/edgework';
+
+  it('keeps English paths in Dutch, with only a /nl prefix', () => {
+    expect(localize('/', 'nl')).toBe('/nl/');
+    expect(localize('/jumps/lutz/', 'nl')).toBe('/nl/jumps/lutz/');
+    expect(localize('/jumps/lutz/', 'en')).toBe('/jumps/lutz/');
+    for (const p of allPaths()) {
+      expect(splitLang(localize(p, 'nl'))).toEqual({ lang: 'nl', path: p });
+      expect(splitLang(p)).toEqual({ lang: 'en', path: p });
+    }
+  });
+
+  it('gives every element its own indexed page with a title and description in both languages', () => {
+    const paths = allPaths();
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const e of ELEMENTS) {
+      expect(paths).toContain(elementPath(e));
+      for (const lang of ['en', 'nl'] as const) {
+        const m = pageMeta(localize(elementPath(e), lang), site);
+        expect(m.lang).toBe(lang);
+        expect(m.noindex).toBeFalsy();
+        expect(m.title).toContain(e.name[lang]);
+        expect(m.description.length).toBeGreaterThan(40);
+        expect(m.description.length).toBeLessThanOrEqual(160);
+      }
+    }
+  });
+
+  it('links both languages to each other and keeps personal pages out of search', () => {
+    const head = headHtml(pageMeta('/nl/spins/camel-spin/', site), site);
+    expect(head).toContain(`<link rel="canonical" href="${site}/nl/spins/camel-spin/" />`);
+    expect(head).toContain(`hreflang="en" href="${site}/spins/camel-spin/"`);
+    expect(head).toContain(`hreflang="x-default" href="${site}/spins/camel-spin/"`);
+    expect(pageMeta('/settings/').noindex).toBe(true);
+    expect(pageMeta('/nl/play/jump/').noindex).toBe(true);
+    expect(pageMeta('/jumps/not-a-jump/').noindex).toBe(true);
   });
 });

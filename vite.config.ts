@@ -2,12 +2,16 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// base './' keeps the build working from any folder (GitHub Pages, Capacitor, a plain file host).
-export default defineConfig({
-  base: './',
+// Pages have real nested addresses (/jumps/lutz/), so assets need an absolute base.
+// The deploy passes the site's path: '/edgework/' on the GitHub project site, '/' on a custom domain.
+const base = process.env.BASE_PATH || '/';
+
+export default defineConfig(({ isSsrBuild }) => ({
+  base,
   plugins: [
     react(),
-    VitePWA({
+    // The server bundle is only used to pre-render pages; it needs no service worker.
+    !isSsrBuild && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
@@ -28,6 +32,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         cleanupOutdatedCaches: true,
+        // Every address opens the app shell offline, except files meant for crawlers.
+        navigateFallbackDenylist: [/\.(xml|txt)$/],
         clientsClaim: true,
         skipWaiting: true,
         runtimeCaching: [
@@ -41,4 +47,4 @@ export default defineConfig({
     })
   ],
   test: { environment: 'node' }
-});
+}));

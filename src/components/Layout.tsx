@@ -1,8 +1,9 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import { Logo } from './Logo';
 import { useT } from '../i18n';
 import { SOV_SOURCE } from '../lib/sov';
+import { CATEGORIES, CAT_SLUG, localize, splitLang } from '../lib/paths';
 
 const Icon = {
   book: <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5" />,
@@ -20,12 +21,13 @@ function Svg({ children, size = 22 }: { children: React.ReactNode; size?: number
 }
 
 export function Layout() {
-  const { t } = useT();
+  const { t, to, lang } = useT();
   const { pathname } = useLocation();
+  const { path } = splitLang(pathname);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  const glossaryActive = pathname === '/' || pathname.startsWith('/element');
+  const glossaryActive = path === '/' || CATEGORIES.some((c) => path.startsWith('/' + CAT_SLUG[c] + '/'));
   const cls = (on: boolean) => (on ? 'active' : '');
 
   return (
@@ -35,11 +37,11 @@ export function Layout() {
           <Logo label={t('nav.home')} />
           <div className="row" style={{ gap: 4 }}>
             <nav className="nav" aria-label="Main">
-              <NavLink to="/" className={() => cls(glossaryActive)}>{t('nav.glossary')}</NavLink>
-              <NavLink to="/calculator">{t('nav.calculator')}</NavLink>
-              <NavLink to="/games">{t('nav.games')}</NavLink>
+              <NavLink to={to('/')} className={() => cls(glossaryActive)}>{t('nav.glossary')}</NavLink>
+              <NavLink to={to('/calculator/')}>{t('nav.calculator')}</NavLink>
+              <NavLink to={to('/games/')}>{t('nav.games')}</NavLink>
             </nav>
-            <NavLink to="/settings" className={({ isActive }) => 'gear ' + cls(isActive)} aria-label={t('nav.settings')} title={t('nav.settings')}>
+            <NavLink to={to('/settings/')} className={({ isActive }) => 'gear ' + cls(isActive)} aria-label={t('nav.settings')} title={t('nav.settings')}>
               <Svg>{Icon.gear}</Svg>
             </NavLink>
           </div>
@@ -52,12 +54,15 @@ export function Layout() {
         <div className="wrap">
           <span>{t('footer.sov', { source: SOV_SOURCE })}</span>
           <span>{t('footer.disclaimer')}</span>
+          <Link to={localize(path, lang === 'nl' ? 'en' : 'nl')} hrefLang={lang === 'nl' ? 'en' : 'nl'} lang={lang === 'nl' ? 'en' : 'nl'}>
+            {lang === 'nl' ? 'English' : 'Nederlands'}
+          </Link>
         </div>
       </footer>
       <nav className="tabbar" aria-label="Main">
-        <NavLink to="/" className={() => cls(glossaryActive)}><Svg>{Icon.book}</Svg>{t('nav.glossary')}</NavLink>
-        <NavLink to="/calculator"><Svg>{Icon.calc}</Svg>GOE</NavLink>
-        <NavLink to="/games"><Svg>{Icon.game}</Svg>{t('nav.games')}</NavLink>
+        <NavLink to={to('/')} className={() => cls(glossaryActive)}><Svg>{Icon.book}</Svg>{t('nav.glossary')}</NavLink>
+        <NavLink to={to('/calculator/')}><Svg>{Icon.calc}</Svg>GOE</NavLink>
+        <NavLink to={to('/games/')}><Svg>{Icon.game}</Svg>{t('nav.games')}</NavLink>
       </nav>
     </div>
   );
