@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { EXAMPLES, lengthRule, normalise, score, type Category, type Level, type ProgramItem, type Scored, type Segment } from './program';
+import { EXAMPLES, halfway, lengthRule, normalise, score, totals, type Category, type Level, type ProgramItem, type Scored, type Segment } from './program';
 
 /** One element (or, in a show, a free move) in a planned program. */
 export interface PlanItem {
@@ -383,4 +383,13 @@ export async function readShareCode(code: string): Promise<Program | null> {
   } catch {
     return null;
   }
+}
+
+/** Technical score of a program, with the bonus for the last jump elements done in the second half. */
+export function programTotals(p: Program) {
+  const ts = startTimes(p);
+  const rows = p.items.map((it, i) => ({ i, it })).filter((r) => !r.it.free);
+  const scored = rows.map((r) => score(r.it));
+  const tot = totals(scored, p.segment, rows.map((r) => ts[r.i]), halfway(p.segment, p));
+  return { rows, scored, tot };
 }

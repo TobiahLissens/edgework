@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sov from '../data/sov.json';
 import { baseValue, canonical, goePoints, jumpCode, spinCode, total } from './sov';
-import { checks, EXAMPLES, normalise, score, totals } from './program';
+import { bonusIndices, checks, EXAMPLES, halfway, normalise, score, totals } from './program';
 import { blankProgram, fixTimes, moveItem, parseFile, programFile, readShareCode, sanitize, shareCode, snap, startTimes, typicalItems } from './planner';
 import { exitOf, frameAt, buildPath, isClockwise } from './anim';
 import { describeCode } from './describe';
@@ -338,5 +338,15 @@ describe('program planner', () => {
     const p = { ...prog(), bpm: 120, beat0: 0.2 };
     expect(snap(p, 10.1)).toBe(10.2);
     expect(snap(prog(), 10.4)).toBe(10);
+  });
+});
+
+describe('jump bonus in the second half', () => {
+  it('only counts the last jump elements that start after halfway', () => {
+    const sp = EXAMPLES.sp.map(score);
+    // The last jump (index 2, 3F) at 60 s, before halfway (80 s): no bonus.
+    expect(bonusIndices(sp, 'sp', [10, 30, 60, 70, 90, 110, 130], 80).size).toBe(0);
+    expect([...bonusIndices(sp, 'sp', [10, 30, 90, 100, 110, 120, 130], 80)]).toEqual([2]);
+    expect(halfway('fs', { level: 'junior', category: 'men' })).toBe(105);
   });
 });

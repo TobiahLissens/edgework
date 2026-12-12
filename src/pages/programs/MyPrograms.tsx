@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { copyMusic, deleteMusic } from '../../lib/music';
-import { clock, score, totals } from '../../lib/program';
+import { clock } from '../../lib/program';
 import {
-  addPrograms, backupFile, deleteProgram, download, fileName, lastBackup, markBackup, parseFile, programFile, programLength,
+  addPrograms, backupFile, programTotals, deleteProgram, download, fileName, lastBackup, markBackup, parseFile, programFile, programLength,
   restorePrograms, saveProgram, uid, usePrograms, type Program
 } from '../../lib/planner';
 import { ICON, Ico, Popover, colourOf, pickFile, relTime, segName } from './shared';
@@ -12,7 +12,7 @@ import { ICON, Ico, Popover, colourOf, pickFile, relTime, segName } from './shar
 type Filter = 'all' | 'sp' | 'fs' | 'show';
 
 function tes(p: Program): number {
-  return totals(p.items.filter((i) => !i.free).map(score), p.segment).tes;
+  return programTotals(p).tot.tes;
 }
 
 /** Elements a complete program has: short 7, free 12 (7 jump elements, 3 spins, 2 sequences). */
@@ -20,8 +20,7 @@ const FULL: Record<string, number> = { sp: 7, fs: 12 };
 
 /** One block per element in order, height by points; pale blocks for elements still missing. */
 function ValueStrip({ p }: { p: Program }) {
-  const scored = p.items.filter((i) => !i.free).map(score);
-  const tot = totals(scored, p.segment);
+  const { scored, tot } = programTotals(p);
   let k = 0;
   const pts = p.items.map((it) => (it.free ? null : tot.points[k++]));
   const max = Math.max(1, ...pts.map((v) => v ?? 0));

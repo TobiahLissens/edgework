@@ -72,18 +72,29 @@ export function spinInfo(code: string): { flying: boolean; change: boolean; pos:
   return m ? { flying: m[1] === 'F', change: m[2] === 'C', pos: m[3] as 'Co' } : null;
 }
 
-/** Index of each jump element that earns the 10% bonus: the last one in a short program, the last three in a free skate. */
-export function bonusIndices(items: Scored[], segment: Segment): Set<number> {
+/**
+ * Index of each jump element that earns the 10% bonus: the last one in a short program, the last three
+ * in a free skate, and only those done in the second half. `times` (start of each element) and `half`
+ * (the halfway point) are optional; without them the order alone decides.
+ */
+export function bonusIndices(items: Scored[], segment: Segment, times?: number[], half?: number): Set<number> {
   const n = segment === 'sp' ? 1 : segment === 'fs' ? 3 : 0;
   const jumps = items.map((s, i) => (s.kind === 'jump' ? i : -1)).filter((i) => i >= 0);
-  return new Set(n ? jumps.slice(-n) : []);
+  const last = n ? jumps.slice(-n) : [];
+  return new Set(times && half !== undefined ? last.filter((i) => (times[i] ?? 0) >= half) : last);
+}
+
+/** Halfway point of a program, in seconds: half its required length. */
+export function halfway(segment: Segment, opts: RuleOpts = DEFAULT_OPTS): number | undefined {
+  const r = lengthRule(segment, opts);
+  return r ? r.nominal / 2 : undefined;
 }
 
 export interface Totals { bv: number; goe: number; tes: number; bonus: Set<number>; points: number[] }
 
 /** Technical score of a program, with the jump bonus applied to base values. */
-export function totals(items: Scored[], segment: Segment): Totals {
-  const bonus = bonusIndices(items, segment);
+export function totals(items: Scored[], segment: Segment, times?: number[], half?: number): Totals {
+  const bonus = bonusIndices(items, segment, times, half);
   const points = items.map((s, i) => round2((bonus.has(i) ? s.bv * 1.1 : s.bv) + s.goe));
   const bv = round2(items.reduce((a, s, i) => a + (bonus.has(i) ? s.bv * 1.1 : s.bv), 0));
   const goe = round2(items.reduce((a, s) => a + s.goe, 0));
@@ -200,7 +211,7 @@ export function checks(items: Scored[], segment: Segment, opts: RuleOpts = DEFAU
   if (lengthSec !== undefined && lengthSec > 0) {
     out.push({ key: 'calc.rule.length', ok: Math.abs(lengthSec - len.nominal) <= len.tol, vars: { len: clock(lengthSec), want: clock(len.nominal) } });
   }
-  out.push({ key: segment === 'sp' ? 'calc.rule.bonusSp' : 'calc.rule.bonusFs', ok: null });
+  out.push({ key: segment === 'sp' ? 'calc.rule.bonusSp' : 'calc.rule.bonusFs', ok: null, vars: { half: clock(len.nominal / 2) } });
   if (opts.level === 'junior') out.push({ key: 'calc.rule.junior', ok: null });
   return out;
 }

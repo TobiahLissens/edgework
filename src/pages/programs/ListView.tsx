@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { fmt } from '../../lib/sov';
-import { checks, clock, isValid, normalise, score, totals, type Scored } from '../../lib/program';
-import { moveItem, newItem, programLength, startTimes, typicalItems, type Program } from '../../lib/planner';
+import { checks, clock, isValid, normalise, type Scored } from '../../lib/program';
+import { moveItem, newItem, programLength, programTotals, startTimes, typicalItems, type Program } from '../../lib/planner';
 import { ICON, Ico, colourOf, type Change } from './shared';
 
 export type Say = (msg: string, undoable?: boolean) => void;
@@ -10,13 +10,11 @@ export type Say = (msg: string, undoable?: boolean) => void;
 /** Scores of the scored elements, and which list row each belongs to. */
 export function useScores(p: Program) {
   return useMemo(() => {
-    const rows = p.items.map((it, i) => ({ i, s: it.free ? null : score(it) }));
-    const scored = rows.filter((r) => r.s).map((r) => r.s!) as Scored[];
-    const tot = totals(scored, p.segment);
+    const { rows, scored, tot } = programTotals(p);
     const byRow = new Map<number, { s: Scored; points: number; bonus: boolean }>();
-    rows.filter((r) => r.s).forEach((r, k) => byRow.set(r.i, { s: r.s!, points: tot.points[k], bonus: tot.bonus.has(k) }));
+    rows.forEach((r, k) => byRow.set(r.i, { s: scored[k], points: tot.points[k], bonus: tot.bonus.has(k) }));
     return { scored, tot, byRow };
-  }, [p.items, p.segment]);
+  }, [p]);
 }
 
 export function RulesPanel({ p, change }: { p: Program; change: Change }) {
