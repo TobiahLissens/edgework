@@ -66,11 +66,11 @@ const CAT_META: Record<Category, { title: L; description: L }> = {
 };
 
 const PAGES: Record<string, { title: L; description: L; noindex?: boolean }> = {
-  '/calculator/': {
-    title: l('Figure skating GOE calculator', 'GOE-rekenaar voor kunstschaatsen'),
+  '/programs/': {
+    title: l('My programs: figure skating program planner', 'Mijn programma\'s: kunstschaatsprogramma\'s plannen'),
     description: l(
-      'Build a figure skating program, set levels and grade of execution, and see the technical score add up with a rules check.',
-      'Stel een kunstschaatsprogramma samen, kies niveaus en uitvoeringsgraad (GOE) en zie de technische score oplopen, met een regelcontrole.'
+      'Plan figure skating programs: add elements, set levels and GOE, place them on your music and on the rink, check the rules and watch a run-through.',
+      'Plan kunstschaatsprogramma\'s: voeg elementen toe, kies niveaus en GOE, zet ze op je muziek en op de ijsbaan, controleer de regels en bekijk een doorloop.'
     )
   },
   '/games/': {

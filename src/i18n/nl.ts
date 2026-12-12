@@ -1,8 +1,11 @@
 import type { en } from './en';
 
+import { plannerNl } from './planner';
+
 export const nl: Record<keyof typeof en, string> = {
+  ...plannerNl,
   'nav.glossary': 'Woordenlijst',
-  'nav.calculator': 'GOE-rekenaar',
+  'nav.calculator': 'Mijn programma\'s',
   'nav.games': 'Spellen',
   'nav.settings': 'Instellingen',
   'nav.home': 'Edgework start',
@@ -183,7 +186,7 @@ export const nl: Record<keyof typeof en, string> = {
   'step.reverses': 'Buigt de andere kant op',
   'step.compareNote': 'Beide wisselen van richting en van voet. Alleen de soort kant maakt het verschil.',
 
-  'calc.kicker': 'GOE-rekenaar',
+  'calc.kicker': 'Mijn programma\'s',
   'calc.title1': 'Bouw een programma, ',
   'calc.title2': 'zie de score.',
   'calc.lede': 'Voeg elementen toe, kies niveaus en GOE, en zie de technische score oplopen. Een regelcontrole wijst op veelvoorkomende problemen.',

@@ -1,7 +1,10 @@
+import { plannerEn } from './planner';
+
 export const en = {
+  ...plannerEn,
   // shell
   'nav.glossary': 'Glossary',
-  'nav.calculator': 'GOE calculator',
+  'nav.calculator': 'My programs',
   'nav.games': 'Games',
   'nav.settings': 'Settings',
   'nav.home': 'Edgework home',
@@ -190,7 +193,7 @@ export const en = {
   'step.compareNote': 'Both change direction and foot. Only the edge type tells them apart.',
 
   // calculator
-  'calc.kicker': 'GOE calculator',
+  'calc.kicker': 'My programs',
   'calc.title1': 'Build a program, ',
   'calc.title2': 'see the score.',
   'calc.lede': 'Add elements, set levels and GOE, and watch the technical score add up. A rules check flags common problems.',

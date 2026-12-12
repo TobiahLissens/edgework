@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import sov from '../data/sov.json';
 import { baseValue, canonical, goePoints, jumpCode, spinCode, total } from './sov';
-import { checks, EXAMPLES, normalise, score } from './program';
+import { checks, EXAMPLES, normalise, score, totals } from './program';
+import { blankProgram, fixTimes, moveItem, parseFile, programFile, readShareCode, sanitize, shareCode, snap, startTimes, typicalItems } from './planner';
 import { exitOf, frameAt, buildPath, isClockwise } from './anim';
 import { describeCode } from './describe';
 import { elementForCode, search, suggest } from './search';
@@ -278,5 +279,64 @@ describe('addresses and search-engine tags', () => {
     expect(pageMeta('/settings/').noindex).toBe(true);
     expect(pageMeta('/nl/play/jump/').noindex).toBe(true);
     expect(pageMeta('/jumps/not-a-jump/').noindex).toBe(true);
+  });
+});
+
+describe('program rules by category', () => {
+  const sp = EXAMPLES.sp.map(score);
+  it('asks women for a layback and men for a sit or camel spin in the short program', () => {
+    expect(checks(sp, 'sp', { level: 'senior', category: 'women' }).find((c) => c.key === 'calc.rule.spinLayback')?.ok).toBe(true);
+    expect(checks(sp, 'sp', { level: 'senior', category: 'men' }).find((c) => c.key === 'calc.rule.spinSitCamel')?.ok).toBe(false);
+    const men = sp.map((s) => (s.code === 'LSp4' ? score({ code: 'CSSp4', grade: 0 }) : s));
+    expect(checks(men, 'sp', { level: 'senior', category: 'men' }).filter((c) => c.ok === false)).toEqual([]);
+  });
+  it('flags a jump repeated in the short program', () => {
+    const rep = sp.map((s) => (s.code === '3F' ? score({ code: '3Lz', grade: 0 }) : s));
+    expect(checks(rep, 'sp').find((c) => c.key === 'calc.rule.noRepeat')?.ok).toBe(false);
+  });
+  it('applies the Zayak rule in the free skate', () => {
+    const fs = EXAMPLES.fs.map(score);
+    const three = fs.map((s) => (s.code === '3Lo' ? score({ code: '3T', grade: 0 }) : s));
+    expect(checks(three, 'fs').find((c) => c.key === 'calc.rule.zayak')?.ok).toBe(false);
+  });
+  it('checks the music length when it is known', () => {
+    expect(checks(sp, 'sp', undefined, 165).find((c) => c.key === 'calc.rule.length')?.ok).toBe(true);
+    expect(checks(sp, 'sp', undefined, 185).find((c) => c.key === 'calc.rule.length')?.ok).toBe(false);
+    expect(checks(sp, 'show')).toEqual([]);
+  });
+  it('gives the bonus to the last jump element (short) and last three (free)', () => {
+    const t = totals(sp, 'sp');
+    expect([...t.bonus]).toEqual([2]);
+    expect(t.points[2]).toBe(Math.round((sp[2].bv * 1.1 + sp[2].goe) * 100) / 100);
+    expect(totals(EXAMPLES.fs.map(score), 'fs').bonus.size).toBe(3);
+  });
+});
+
+describe('program planner', () => {
+  const prog = () => blankProgram('sp', 'Test', { items: typicalItems('sp') });
+  it('keeps time slots when an element moves in the list', () => {
+    const p = fixTimes(prog());
+    const before = startTimes(p);
+    const moved = moveItem(p, 0, 3);
+    expect(startTimes(moved)).toEqual(before);
+    expect(moved.items[3].code).toBe(p.items[0].code);
+  });
+  it('round-trips a program through a share link', async () => {
+    const p = prog();
+    const back = await readShareCode(await shareCode(p));
+    expect(back?.items.map((i) => i.code)).toEqual(p.items.map((i) => i.code));
+    expect(back?.id).not.toBe(p.id);
+  });
+  it('reads program files and refuses other JSON', () => {
+    const p = prog();
+    expect(parseFile(programFile(p))?.programs[0].name).toBe('Test');
+    expect(parseFile('{"format":"other"}')).toBeNull();
+    expect(parseFile('not json')).toBeNull();
+    expect(sanitize({ segment: 'sp', items: [{ code: '3lz', grade: 99, x: 500 }] })?.items[0]).toMatchObject({ code: '3Lz', grade: 5, }); 
+  });
+  it('snaps to the beat when a tempo is set', () => {
+    const p = { ...prog(), bpm: 120, beat0: 0.2 };
+    expect(snap(p, 10.1)).toBe(10.2);
+    expect(snap(prog(), 10.4)).toBe(10);
   });
 });

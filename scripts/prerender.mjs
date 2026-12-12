@@ -87,7 +87,7 @@ const llms = [
   ]),
   '## Tools',
   '',
-  `- [GOE calculator](${site}/calculator/): build a program and add up the technical score.`,
+  `- [My programs](${site}/programs/): plan a program on the music and the rink, with the technical score and a rules check.`,
   `- [Games](${site}/games/): quizzes on jumps, ISU codes and element values.`,
   '',
   '## Optional',

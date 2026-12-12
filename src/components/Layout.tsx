@@ -38,7 +38,7 @@ export function Layout() {
           <div className="row" style={{ gap: 4 }}>
             <nav className="nav" aria-label="Main">
               <NavLink to={to('/')} className={() => cls(glossaryActive)}>{t('nav.glossary')}</NavLink>
-              <NavLink to={to('/calculator/')}>{t('nav.calculator')}</NavLink>
+              <NavLink to={to('/programs/')}>{t('nav.calculator')}</NavLink>
               <NavLink to={to('/games/')}>{t('nav.games')}</NavLink>
             </nav>
             <NavLink to={to('/settings/')} className={({ isActive }) => 'gear ' + cls(isActive)} aria-label={t('nav.settings')} title={t('nav.settings')}>
@@ -67,7 +67,7 @@ export function Layout() {
             </nav>
             <nav aria-label={t('footer.tools')}>
               <strong>{t('footer.tools')}</strong>
-              <Link to={to('/calculator/')}>{t('nav.calculator')}</Link>
+              <Link to={to('/programs/')}>{t('nav.calculator')}</Link>
               <Link to={to('/games/')}>{t('nav.games')}</Link>
               <Link to={to('/settings/')}>{t('nav.settings')}</Link>
             </nav>
@@ -80,7 +80,7 @@ export function Layout() {
       </footer>
       <nav className="tabbar" aria-label="Main">
         <NavLink to={to('/')} className={() => cls(glossaryActive)}><Svg>{Icon.book}</Svg>{t('nav.glossary')}</NavLink>
-        <NavLink to={to('/calculator/')}><Svg>{Icon.calc}</Svg>GOE</NavLink>
+        <NavLink to={to('/programs/')}><Svg>{Icon.calc}</Svg>{t('nav.programsShort')}</NavLink>
         <NavLink to={to('/games/')}><Svg>{Icon.game}</Svg>{t('nav.games')}</NavLink>
       </nav>
     </div>

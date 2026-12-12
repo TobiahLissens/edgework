@@ -8,7 +8,10 @@ import { applyHead, pageMeta } from './lib/seo';
 import { Layout } from './components/Layout';
 import { Glossary } from './pages/Glossary';
 import { ElementPage } from './pages/ElementPage';
-import { Calculator } from './pages/Calculator';
+import { MyPrograms } from './pages/programs/MyPrograms';
+import { NewProgram, OpenShared } from './pages/programs/NewProgram';
+import { ProgramEditor } from './pages/programs/Editor';
+import { ProgramSheet } from './pages/programs/Sheet';
 import { Games } from './pages/Games';
 import { Quiz } from './pages/Quiz';
 import { Results } from './pages/Results';
@@ -30,7 +33,12 @@ function pages(lang: Lang) {
       ))}
       {/* Addresses from before the category paths. */}
       <Route path="element/:id" element={<OldElement lang={lang} />} />
-      <Route path="calculator" element={<Calculator />} />
+      <Route path="calculator" element={<Navigate to={lang === 'nl' ? '/nl/programs/' : '/programs/'} replace />} />
+      <Route path="programs" element={<MyPrograms />} />
+      <Route path="programs/new" element={<NewProgram />} />
+      <Route path="programs/open" element={<OpenShared />} />
+      <Route path="programs/:id/sheet" element={<ProgramSheet />} />
+      <Route path="programs/:id/:view?" element={<ProgramEditor />} />
       <Route path="games" element={<Games />} />
       <Route path="play/:game" element={<Quiz />} />
       <Route path="results" element={<Results />} />
