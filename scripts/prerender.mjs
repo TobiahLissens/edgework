@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dist = 'dist';
-const site = (process.env.SITE_URL || 'https://tobiahlissens.github.io/edgework').replace(/\/$/, '');
+// Pages reports http:// until "Enforce HTTPS" is ticked; search engines should only see https.
+const site = (process.env.SITE_URL || 'https://tobiahlissens.github.io/edgework').replace(/\/$/, '').replace(/^http:\/\//, 'https://');
 const ssr = await import(pathToFileURL(join('dist-ssr', 'entry-server.js')).href);
 const { render, pageMeta, headHtml, allPaths, alternates, localize, ELEMENTS, elementPath, catPath, CATEGORIES } = ssr;
 
