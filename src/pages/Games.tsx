@@ -1,8 +1,22 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
-import { GAMES, loadStats } from '../lib/games';
+import type { CSSProperties } from 'react';
+import { GAMES, loadStats, type GameId } from '../lib/games';
+import { GameArt } from '../components/GameArt';
 
-const MARK = { jump: 'Lz', code: '3A<', value: '>' } as const;
+/** Each game takes one accent from the active theme, so the cards suit every theme. */
+const ACCENT: Record<GameId, string> = { jump: 'var(--ice)', code: 'var(--lilac)', value: 'var(--rose)' };
+/** Big faint code behind each emblem. */
+const MARK: Record<GameId, string> = { jump: '3A', code: 'CCoSp4', value: '+/−' };
+
+function BestDots({ best, label }: { best?: number; label: string }) {
+  return (
+    <span className="best" role="img" aria-label={label}>
+      {Array.from({ length: 10 }, (_, i) => <i key={i} className={best !== undefined && i < best ? 'on' : ''} />)}
+      <span className="small muted" aria-hidden="true">{label}</span>
+    </span>
+  );
+}
 
 export function Games() {
   const { t, to } = useT();
@@ -14,25 +28,35 @@ export function Games() {
         <h1 className="hero-title">{t('games.title1')}<em style={{ color: 'var(--ice)' }}>{t('games.title2')}</em></h1>
         <p className="lede">{t('games.lede')}</p>
       </div>
-      <div className="grid">
+      <div className="game-grid">
         {GAMES.map((g) => {
           const s = stats[g];
           return (
-            <div key={g} className="card game-card">
-              <span className="mark" aria-hidden="true">{MARK[g]}</span>
-              <h3>{t(`games.${g}.title` as 'games.jump.title')}</h3>
-              <p className="muted">{t(`games.${g}.desc` as 'games.jump.desc')}</p>
-              <span className="small muted">{s ? t('games.best', { n: s.best }) : t('games.noBest')}</span>
-              <Link to={to('/play/' + g + '/')} className="btn" style={{ alignSelf: 'flex-start' }}>{t('games.play')}</Link>
-            </div>
+            <Link key={g} to={to('/play/' + g + '/')} className="card game-card" style={{ '--accent': ACCENT[g] } as CSSProperties}>
+              <div className="game-art">
+                <span className="game-mark" aria-hidden="true">{MARK[g]}</span>
+                <GameArt game={g} />
+              </div>
+              <div className="game-body">
+                <h3>{t(`games.${g}.title` as 'games.jump.title')}</h3>
+                <p className="muted">{t(`games.${g}.desc` as 'games.jump.desc')}</p>
+                <div className="game-foot">
+                  <BestDots best={s?.best} label={s ? t('games.best', { n: s.best }) : t('games.noBest')} />
+                  <span className="game-play">{t('games.play')}<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></span>
+                </div>
+              </div>
+            </Link>
           );
         })}
       </div>
       <section className="stack">
         <h2 className="h2">{t('games.later')}</h2>
-        <div className="row" style={{ gap: 8 }}>
-          {(['games.goe.title', 'games.edge.title', 'games.builder.title'] as const).map((k) => (
-            <span key={k} className="chip" style={{ opacity: 0.6 }}>{t(k)}</span>
+        <div className="later-grid">
+          {(['goe', 'edge', 'builder'] as const).map((k) => (
+            <div key={k} className="later-card">
+              <GameArt game={k} />
+              <span>{t(`games.${k}.title` as 'games.goe.title')}</span>
+            </div>
           ))}
         </div>
       </section>

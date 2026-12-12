@@ -174,9 +174,26 @@ p{margin:0}
 .error{color:var(--rose);font-size:14px;font-weight:600}
 
 /* ---------- Games ---------- */
-.game-card{padding:24px;display:flex;flex-direction:column;gap:12px}
-.game-card .mark{width:52px;height:52px;border-radius:16px;background:var(--raised);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-style:italic;font-weight:700;font-size:22px;color:var(--rose)}
-.game-card h3{font-size:24px}
+.game-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.game-card{--accent:var(--ice);display:flex;flex-direction:column;overflow:hidden;text-decoration:none;color:var(--ink);border-color:color-mix(in srgb,var(--accent) 30%,var(--line));transition:transform .18s,box-shadow .18s,border-color .18s}
+.game-card:hover{color:var(--ink);transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--accent) 70%,transparent)}
+.game-art{position:relative;height:160px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--accent);
+  background:radial-gradient(120% 90% at 85% 0%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 16%,var(--surface)),color-mix(in srgb,var(--accent) 6%,var(--surface)))}
+.game-emblem{position:relative;width:220px;height:auto;transition:transform .25s}
+.game-card:hover .game-emblem{transform:scale(1.06) rotate(-2deg)}
+.game-mark{position:absolute;right:-6px;bottom:-22px;font-family:var(--display);font-style:italic;font-weight:700;font-size:96px;line-height:1;color:var(--accent);opacity:.12;white-space:nowrap;pointer-events:none}
+.game-body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:8px;flex:1}
+.game-card h3{font-size:26px}
+.game-foot{margin-top:auto;padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.best{display:inline-flex;align-items:center;gap:4px}
+.best i{width:8px;height:8px;border-radius:50%;background:var(--raised);border:1px solid var(--line2)}
+.best i.on{background:var(--accent);border-color:var(--accent)}
+.best .small{margin-left:6px}
+.game-play{min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.later-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.later-card{--accent:var(--muted);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;border:1px dashed var(--line2);color:var(--muted);font-weight:600}
+.later-card .game-emblem{width:56px;color:var(--muted);flex:none}
+@media (prefers-reduced-motion:reduce){.game-card,.game-emblem{transition:none}.game-card:hover,.game-card:hover .game-emblem{transform:none}}
 .quiz{max-width:720px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:22px}
 .quiz-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .progress{height:8px;border-radius:999px;background:var(--raised);overflow:hidden}
