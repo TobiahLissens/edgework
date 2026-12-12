@@ -5,8 +5,8 @@ import { sceneAt, skeleton, toWorld, type Foot, type Timeline, type V3 } from '.
 import { AnimControls, useAnimClock } from './AnimControls';
 
 const S = 74; // pixels per body unit
-const GY = 214; // the ice
-const H = 240;
+const FOOT = 26; // room below the ice line
+const TOP = 44; // room above the highest point for the phase label
 const W = 520;
 const colour = (f: Foot) => (f === 'R' ? 'var(--ice)' : 'var(--rose)');
 const other = (f: Foot): Foot => (f === 'L' ? 'R' : 'L');
@@ -29,6 +29,18 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
   const { t } = useT();
   const clock = useAnimClock(timeline.duration, resetKey, 3, 0.5);
   const sc = sceneAt(timeline, clock.time);
+
+  // Frame height follows the element: a jump needs room for its flight, a spin does not.
+  const { H, GY } = useMemo(() => {
+    let top = 1.6;
+    for (let k = 0; k <= 80; k++) {
+      const s = sceneAt(timeline, k / 80);
+      const sk = skeleton(s.pose);
+      for (const v of [sk.head, sk.arms[0].hand, sk.arms[1].hand]) top = Math.max(top, s.y + toWorld(v, s.yaw)[1]);
+    }
+    const H = Math.ceil(top * S + 10 + TOP + FOOT);
+    return { H, GY: H - FOOT };
+  }, [timeline]);
 
   const { ox, trail, squeeze } = useMemo(() => {
     let min = Infinity, max = -Infinity;
@@ -95,7 +107,7 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
 
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={label}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="stage" role="img" aria-label={label}>
         <line x1="0" x2={W} y1={GY + 1.5} y2={GY + 1.5} stroke="var(--line2)" strokeWidth="2" />
         {trail.map(([x0, x1, start], i) =>
           clock.time >= start ? (
@@ -113,9 +125,9 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
         ))}
         <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="8" fill="var(--ink)" />
         {facingUs && <circle cx={eye[0].toFixed(1)} cy={eye[1].toFixed(1)} r="1.8" fill="var(--bg)" />}
-        <text x="14" y="24" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
+        <text x="16" y="28" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
         {revs && (
-          <text x={W - 14} y="24" textAnchor="end" fill="var(--rose)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">
+          <text x={W - 16} y="28" textAnchor="end" fill="var(--rose)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">
             {t('fig.revs', { n: revs })}
           </text>
         )}

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Logo } from './Logo';
 import { useT } from '../i18n';
 import { SOV_SOURCE } from '../lib/sov';
-import { CATEGORIES, CAT_SLUG, localize, splitLang } from '../lib/paths';
+import { CATEGORIES, CAT_SLUG, catPath, localize, splitLang } from '../lib/paths';
 
 const Icon = {
   book: <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5" />,
@@ -52,11 +52,30 @@ export function Layout() {
       </main>
       <footer className="foot">
         <div className="wrap">
-          <span>{t('footer.sov', { source: SOV_SOURCE })}</span>
-          <span>{t('footer.disclaimer')}</span>
-          <Link to={localize(path, lang === 'nl' ? 'en' : 'nl')} hrefLang={lang === 'nl' ? 'en' : 'nl'} lang={lang === 'nl' ? 'en' : 'nl'}>
-            {lang === 'nl' ? 'English' : 'Nederlands'}
-          </Link>
+          <div className="foot-cols">
+            <div className="foot-brand">
+              <Logo label={t('nav.home')} />
+              <p>{t('footer.tagline')}</p>
+              <Link className="foot-lang" to={localize(path, lang === 'nl' ? 'en' : 'nl')} hrefLang={lang === 'nl' ? 'en' : 'nl'} lang={lang === 'nl' ? 'en' : 'nl'}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18" /></svg>
+                {lang === 'nl' ? 'English' : 'Nederlands'}
+              </Link>
+            </div>
+            <nav aria-label={t('nav.glossary')}>
+              <strong>{t('nav.glossary')}</strong>
+              {CATEGORIES.map((c) => <Link key={c} to={to(catPath(c))}>{t(('cat.' + c) as 'cat.jump')}</Link>)}
+            </nav>
+            <nav aria-label={t('footer.tools')}>
+              <strong>{t('footer.tools')}</strong>
+              <Link to={to('/calculator/')}>{t('nav.calculator')}</Link>
+              <Link to={to('/games/')}>{t('nav.games')}</Link>
+              <Link to={to('/settings/')}>{t('nav.settings')}</Link>
+            </nav>
+          </div>
+          <div className="foot-fine">
+            <span>{t('footer.sov', { source: SOV_SOURCE })}</span>
+            <span>{t('footer.disclaimer')}</span>
+          </div>
         </div>
       </footer>
       <nav className="tabbar" aria-label="Main">

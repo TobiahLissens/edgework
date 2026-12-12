@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import type { Element } from '../data/elements';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { catPath, CATEGORIES, elementPath } from '../lib/paths';
 import { ELEMENTS, type Category } from '../data/elements';
@@ -24,7 +25,6 @@ function FigureEight() {
 
 export function Glossary({ cat = 'all' }: { cat?: Category | 'all' }) {
   const { t, tl, to } = useT();
-  const { settings } = useSettings();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const [draft, setDraft] = useState(q);
@@ -44,6 +44,8 @@ export function Glossary({ cat = 'all' }: { cat?: Category | 'all' }) {
   const oldCat = params.get('cat') as Category | null;
   if (oldCat && CATEGORIES.includes(oldCat)) return <Navigate to={to(catPath(oldCat)) + (q ? '?q=' + encodeURIComponent(q) : '')} replace />;
   const keepQuery = q ? '?q=' + encodeURIComponent(q) : '';
+  // The full list reads better in sections; a search or a category shows one grid.
+  const grouped = cat === 'all' && !q;
 
   return (
     <div className="wrap">
@@ -94,34 +96,64 @@ export function Glossary({ cat = 'all' }: { cat?: Category | 'all' }) {
             )}
             <button type="button" className="btn ghost" onClick={() => { setDraft(''); set({ q: '' }); }}>{t('home.clear')}</button>
           </div>
-        ) : (
-          <div className="grid">
-            {results.map((e) => {
-              const v = lowestValue(e);
+        ) : grouped ? (
+            CATEGORIES.map((c) => {
+              const list = results.filter((e) => e.category === c);
               return (
-                <Link key={e.id} to={to(elementPath(e))} className="card el-card">
-                  <div className="top-row">
-                    <div className="stack" style={{ gap: 4 }}>
-                      <span className="cat">{t(('cat1.' + e.category) as 'cat1.jump')}</span>
-                      {settings.codesFirst ? (
-                        <><span className="name">{e.code}</span><span className="code" style={{ fontSize: 15 }}>{tl(e.name)}</span></>
-                      ) : (
-                        <><span className="name">{tl(e.name)}</span><span className="code">{e.code}</span></>
-                      )}
-                    </div>
-                    <Trace d={e.trace} />
+                <section key={c} className="cat-group" style={{ '--cat': CAT_COLOR[c] } as CSSProperties}>
+                  <div className="cat-head">
+                    <h2 className="h2"><Link to={to(catPath(c))}>{t(('cat.' + c) as 'cat.jump')}</Link></h2>
+                    <span className="cat-count">{list.length}</span>
                   </div>
-                  <p className="sum">{tl(e.summary)}</p>
-                  <div className="meta">
-                    <Difficulty level={e.difficulty} label={t(('diff.' + e.difficulty) as 'diff.1')} />
-                    <span>{v !== undefined ? t('card.from', { bv: v.toFixed(2) }) : t('card.noScore')}</span>
-                  </div>
-                </Link>
+                  <div className="grid">{list.map((e) => <ElementCard key={e.id} e={e} />)}</div>
+                </section>
               );
-            })}
-          </div>
+            })
+          ) : (
+            <div className="grid">{results.map((e) => <ElementCard key={e.id} e={e} />)}</div>
         )}
       </section>
     </div>
+  );
+}
+
+/** One accent per category, taken from the theme so it works in all four themes. */
+export const CAT_COLOR: Record<Category, string> = {
+  jump: 'var(--ice)',
+  spin: 'var(--lilac)',
+  turn: 'var(--rose)',
+  step: 'var(--gold)',
+  sequence: 'var(--teal)'
+};
+
+function ElementCard({ e }: { e: Element }) {
+  const { t, tl, to } = useT();
+  const { settings } = useSettings();
+  const v = lowestValue(e);
+  return (
+    <Link to={to(elementPath(e))} className="card el-card" style={{ '--cat': CAT_COLOR[e.category] } as CSSProperties}>
+      <div className="top-row">
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="cat">{t(('cat1.' + e.category) as 'cat1.jump')}</span>
+          {settings.codesFirst ? (
+            <><span className="name">{e.code}</span><span className="code" style={{ fontSize: 15 }}>{tl(e.name)}</span></>
+          ) : (
+            <><span className="name">{tl(e.name)}</span><span className="code">{e.code}</span></>
+          )}
+        </div>
+        <Trace d={e.trace} />
+      </div>
+      <p className="sum">{tl(e.summary)}</p>
+      <div className="meta">
+        <Difficulty level={e.difficulty} label={t(('diff.' + e.difficulty) as 'diff.1')} />
+        {v === undefined ? (
+          <span className="tag">{t('card.noScore')}</span>
+        ) : v === 0 ? (
+          <span className="tag">{t('card.comboOnly')}</span>
+        ) : (
+          <span className="val">{t('card.from', { bv: v.toFixed(2) })}</span>
+        )}
+      </div>
+    </Link>
   );
 }

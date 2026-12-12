@@ -60,6 +60,21 @@ export function JumpPage({ el }: { el: Element }) {
       <ElementHeader el={el} code={isEuler ? 'Eu' : code} kicker={t('cat1.jump') + ' · ' + t(info.toe ? 'jump.kindToe' : 'jump.kindEdge')} />
       <div className="cols">
         <div className="col-main">
+          <section className="panel">
+            <SideFigure
+              timeline={timeline}
+              cw={cw}
+              resetKey={`${figJump}-${airRevs}`}
+              label={t('fig.jumpLabel', { name: tl(el.name) })}
+            />
+            <Segmented
+              label={t('jump.iRotate')}
+              value={settings.rotation}
+              onChange={(v) => update({ rotation: v })}
+              options={[{ value: 'ccw', label: t('jump.ccw') }, { value: 'cw', label: t('jump.cw') }]}
+            />
+            <span className="small muted">{t('jump.swapNote')}</span>
+          </section>
           {!isEuler && (
             <div className="value-card">
               <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -78,6 +93,7 @@ export function JumpPage({ el }: { el: Element }) {
               <div className="stack" style={{ gap: 10 }}>
                 <span className="seg-label">{t('jump.calls')}</span>
                 <div className="calls" role="group" aria-label={t('jump.rotCalls')}>
+                  <span className="calls-label" aria-hidden="true">{t('jump.rotCalls')}</span>
                   {rotCalls.map(({ c, label }) => (
                     <button key={'r' + c} type="button" className={'call' + (c === '' ? ' clean' : '')} aria-pressed={rotCall === c} onClick={() => setRotCall(c)}>
                       {c && <b>{c}</b>}{label}
@@ -86,6 +102,7 @@ export function JumpPage({ el }: { el: Element }) {
                 </div>
                 {edgeJump && (
                   <div className="calls" role="group" aria-label={t('jump.edgeCalls')}>
+                    <span className="calls-label" aria-hidden="true">{t('jump.edgeCalls')}</span>
                     {edgeCalls.map(({ c, label }) => (
                       <button key={'e' + c} type="button" className={'call' + (c === '' ? ' clean' : '')} aria-pressed={edgeCall === c} onClick={() => setEdgeCall(c)}>
                         {c && <b>{c}</b>}{label}
@@ -132,21 +149,6 @@ export function JumpPage({ el }: { el: Element }) {
             </div>
           )}
 
-          <section className="panel">
-            <SideFigure
-              timeline={timeline}
-              cw={cw}
-              resetKey={`${figJump}-${airRevs}`}
-              label={t('fig.jumpLabel', { name: tl(el.name) })}
-            />
-            <Segmented
-              label={t('jump.iRotate')}
-              value={settings.rotation}
-              onChange={(v) => update({ rotation: v })}
-              options={[{ value: 'ccw', label: t('jump.ccw') }, { value: 'cw', label: t('jump.cw') }]}
-            />
-            <span className="small muted">{t('jump.swapNote')}</span>
-          </section>
 
           <div className="fact-grid">
             {facts.map((f) => (

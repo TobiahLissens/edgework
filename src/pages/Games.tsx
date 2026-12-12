@@ -2,10 +2,8 @@ import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import type { CSSProperties } from 'react';
 import { GAMES, loadStats, type GameId } from '../lib/games';
-import { GameArt } from '../components/GameArt';
+import { GameArt, GAME_ACCENT as ACCENT } from '../components/GameArt';
 
-/** Each game takes one accent from the active theme, so the cards suit every theme. */
-const ACCENT: Record<GameId, string> = { jump: 'var(--ice)', code: 'var(--lilac)', value: 'var(--rose)' };
 /** Big faint code behind each emblem. */
 const MARK: Record<GameId, string> = { jump: '3A', code: 'CCoSp4', value: '+/−' };
 

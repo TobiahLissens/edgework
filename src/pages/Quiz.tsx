@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { byId } from '../data/elements';
 import { useT } from '../i18n';
@@ -6,6 +6,10 @@ import { makeRound, saveResult, type GameId, type Question } from '../lib/games'
 import { describeCode } from '../lib/describe';
 import { edgePhrase } from '../lib/edges';
 import { baseValue } from '../lib/sov';
+import { jumpTimeline, type FigureJump } from '../lib/figure';
+import { useSettings } from '../lib/settings';
+import { SideFigure } from '../components/SideFigure';
+import { GameArt, GAME_ACCENT } from '../components/GameArt';
 
 export interface AnswerLog { answer: string; given: string; studyId?: string }
 export interface ResultState { game: GameId; log: AnswerLog[]; bestStreak: number; seconds: number; newBest: boolean }
@@ -21,7 +25,13 @@ export function Quiz() {
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const started = useRef(Date.now());
+  const [showFig, setShowFig] = useState(false);
+  const { settings } = useSettings();
   const q = questions[i];
+  const figTimeline = useMemo(() => {
+    const j = game === 'jump' && q ? byId(q.answer)?.jump?.jump : undefined;
+    return j ? jumpTimeline(j as FigureJump, j === 'A' ? 2.5 : 2) : null;
+  }, [game, q]);
   if (!q) return null;
   const score = log.filter((a) => a.answer === a.given).length;
 
@@ -45,6 +55,7 @@ export function Quiz() {
     if (i + 1 < questions.length) {
       setI(i + 1);
       setGiven(null);
+      setShowFig(false);
       return;
     }
     const finalScore = log.filter((a) => a.answer === a.given).length;
@@ -58,20 +69,25 @@ export function Quiz() {
 
   return (
     <div className="wrap page">
-      <div className="quiz">
+      <div className="quiz" style={{ '--accent': GAME_ACCENT[game] } as CSSProperties}>
         <div className="quiz-top">
           <Link to={to('/games/')} className="back">← {t('quiz.quit')}</Link>
-          <strong>{title}</strong>
-          <span className="chip" aria-live="polite">{t('quiz.pts', { n: score })}</span>
+          <strong className="quiz-title"><GameArt game={game} />{title}</strong>
+          <span className="quiz-score" aria-live="polite">{t('quiz.pts', { n: score })}</span>
         </div>
         <div className="stack" style={{ gap: 8 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span className="small muted">{t('quiz.question', { n: i + 1, total: questions.length })}</span>
-            {streak > 1 && <span className="small" style={{ color: 'var(--rose)', fontWeight: 700 }}>{t('quiz.streak', { n: streak })}</span>}
+            {streak > 1 && <span key={streak} className="streak">★ {t('quiz.streak', { n: streak })}</span>}
           </div>
-          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={i + (given ? 1 : 0)}>
-            <i style={{ width: `${((i + (given ? 1 : 0)) / questions.length) * 100}%` }} />
-          </div>
+          {/* One dot per question: right, wrong, current, to come. */}
+          <ol className="qdots" aria-label={t('quiz.question', { n: i + 1, total: questions.length })}>
+            {questions.map((_, k) => {
+              const a = log[k];
+              const state = a ? (a.answer === a.given ? 'ok' : 'bad') : k === i ? 'now' : '';
+              return <li key={k} className={state} />;
+            })}
+          </ol>
         </div>
 
         {game === 'jump' && (
@@ -86,6 +102,18 @@ export function Quiz() {
                 return <div key={k} className="clue">{t(c.key as 'quiz.clue.toe', vars)}</div>;
               })}
             </div>
+            {!figTimeline ? null : showFig || given ? (
+              <div className="panel quiz-fig">
+                <SideFigure
+                  timeline={figTimeline}
+                  cw={settings.rotation === 'cw'}
+                  resetKey={q.answer + i}
+                  label={t('quiz.watch')}
+                />
+              </div>
+            ) : (
+              <button type="button" className="btn ghost hint-btn" onClick={() => setShowFig(true)}>▶ {t('quiz.watch')}</button>
+            )}
           </>
         )}
         {game === 'code' && (
@@ -125,7 +153,7 @@ export function Quiz() {
         </div>
 
         {given && (
-          <div className={'feedback ' + (right ? 'right' : 'wrong')} role="status">
+          <div key={i} className={'feedback ' + (right ? 'right' : 'wrong')} role="status">
             <strong>{right ? t('quiz.right') : t('quiz.wrong')}</strong>
             {!right && <span>{label(q.answer)}</span>}
             {game === 'jump' && <span className="small muted">{tl(byId(q.answer)!.summary)}</span>}

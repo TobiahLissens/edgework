@@ -7,12 +7,7 @@ import { resetStats } from '../lib/games';
 import { SOV_SOURCE } from '../lib/sov';
 import { Segmented } from '../components/Segmented';
 
-const THEMES: { id: Theme; bg: string; accent: string }[] = [
-  { id: 'ice', bg: '#F3F7FB', accent: '#0A6AB0' },
-  { id: 'arena', bg: '#0A0F24', accent: '#8EDCFF' },
-  { id: 'gala', bg: '#0E0C0B', accent: '#E6C27A' },
-  { id: 'show', bg: '#2A0A2E', accent: '#FF7AB8' }
-];
+const THEMES: { id: Theme }[] = [{ id: 'ice' }, { id: 'arena' }, { id: 'gala' }, { id: 'show' }];
 
 export function Settings() {
   const { t, lang } = useT();
@@ -30,9 +25,18 @@ export function Settings() {
           <span className="t">{t('set.theme')}</span>
           <div className="swatches" role="group" aria-label={t('set.theme')}>
             {THEMES.map((th) => (
-              <button key={th.id} type="button" className="swatch" aria-pressed={settings.theme === th.id} onClick={() => update({ theme: th.id })}>
-                <i style={{ background: `linear-gradient(135deg, ${th.bg} 55%, ${th.accent} 55%)` }} />
-                {t(('theme.' + th.id) as 'theme.ice')}
+              <button key={th.id} type="button" className="theme-pick" aria-pressed={settings.theme === th.id} onClick={() => update({ theme: th.id })}>
+                {/* A miniature page drawn in that theme's own colours. */}
+                <span className={'theme-mini t-' + th.id} aria-hidden="true">
+                  <span className="tm-bar"><i /><i /><i /></span>
+                  <span className="tm-card">
+                    <span className="tm-kicker">{t('cat1.jump')}</span>
+                    <span className="tm-name">Lutz <em>3Lz</em></span>
+                    <span className="tm-line" /><span className="tm-line short" />
+                    <span className="tm-btn">5.90</span>
+                  </span>
+                </span>
+                <span className="theme-name">{t(('theme.' + th.id) as 'theme.ice')}</span>
               </button>
             ))}
           </div>

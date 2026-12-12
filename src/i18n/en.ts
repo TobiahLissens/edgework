@@ -6,6 +6,8 @@ export const en = {
   'nav.settings': 'Settings',
   'nav.home': 'Edgework home',
   'footer.sov': 'Base values and GOE: {source}.',
+  'footer.tagline': 'Figure skating elements explained, with ISU values and GOE.',
+  'footer.tools': 'Tools',
   'footer.disclaimer': 'Edgework is an independent learning tool, not an official ISU product.',
 
   // glossary
@@ -37,6 +39,7 @@ export const en = {
   'diff.3': 'Advanced',
   'card.from': 'from {bv}',
   'card.noScore': 'Not scored alone',
+  'card.comboOnly': 'Only in combinations',
 
   // element page common
   'el.back': 'All elements',
@@ -52,6 +55,7 @@ export const en = {
   'el.watch': 'Watch it explained',
   'el.noVideo': 'No video yet for this exact element. We only show videos made for it specifically.',
   'el.videoFallback': 'Open on YouTube',
+  'el.videoTap': 'tap to play here',
   'el.videoConsent': 'Plays from YouTube (privacy-enhanced mode). Tap to load.',
   'el.abbr': 'Abbreviations',
   'el.related': 'Related',
@@ -240,6 +244,7 @@ export const en = {
   'quiz.question': 'Question {n} of {total}',
   'quiz.streak': 'Streak {n}',
   'quiz.pts': '{n} pts',
+  'quiz.watch': 'Watch the jump',
   'quiz.clues': 'Read the clues',
   'quiz.whichJump': 'Which jump is this?',
   'quiz.whichCode': 'What does this code mean?',

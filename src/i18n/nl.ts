@@ -7,6 +7,8 @@ export const nl: Record<keyof typeof en, string> = {
   'nav.settings': 'Instellingen',
   'nav.home': 'Edgework start',
   'footer.sov': 'Basiswaarden en GOE: {source}.',
+  'footer.tagline': 'Kunstschaatselementen uitgelegd, met ISU-waarden en GOE.',
+  'footer.tools': 'Hulpmiddelen',
   'footer.disclaimer': 'Edgework is een onafhankelijke leertool, geen officieel ISU-product.',
 
   'home.kicker': 'De woordenlijst voor schaatsers',
@@ -37,6 +39,7 @@ export const nl: Record<keyof typeof en, string> = {
   'diff.3': 'Expert',
   'card.from': 'vanaf {bv}',
   'card.noScore': 'Telt niet apart',
+  'card.comboOnly': 'Alleen in combinaties',
 
   'el.back': 'Alle elementen',
   'el.baseValue': 'Basiswaarde',
@@ -51,6 +54,7 @@ export const nl: Record<keyof typeof en, string> = {
   'el.watch': 'Bekijk de uitleg',
   'el.noVideo': 'Nog geen video voor precies dit element. We tonen alleen video’s die er specifiek over gaan.',
   'el.videoFallback': 'Openen op YouTube',
+  'el.videoTap': 'tik om hier af te spelen',
   'el.videoConsent': 'Speelt af via YouTube (privacymodus). Tik om te laden.',
   'el.abbr': 'Afkortingen',
   'el.related': 'Verwant',
@@ -231,6 +235,7 @@ export const nl: Record<keyof typeof en, string> = {
   'quiz.question': 'Vraag {n} van {total}',
   'quiz.streak': 'Reeks {n}',
   'quiz.pts': '{n} ptn',
+  'quiz.watch': 'Bekijk de sprong',
   'quiz.clues': 'Lees de hints',
   'quiz.whichJump': 'Welke sprong is dit?',
   'quiz.whichCode': 'Wat betekent deze code?',

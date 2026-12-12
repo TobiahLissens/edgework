@@ -76,14 +76,6 @@ export function SpinPage({ el }: { el: Element }) {
       <ElementHeader el={el} code={code} />
       <div className="cols">
         <div className="col-main">
-          <div className="value-card">
-            <div className="row">
-              {s.flying && <Toggle label={t('spin.flying') + ' (F)'} on={flying} set={setFlying} />}
-              {s.changeFoot && <Toggle label={t('spin.changeFoot') + ' (C)'} on={changeFoot} set={setChangeFoot} />}
-            </div>
-            <LevelPicker level={level} setLevel={setLevel} />
-            {valid ? <ValueBlock code={code} grade={grade} setGrade={setGrade} /> : <p className="error">{t('spin.notExists')}</p>}
-          </div>
           <section className="panel">
             <SideFigure
               timeline={timeline}
@@ -92,6 +84,14 @@ export function SpinPage({ el }: { el: Element }) {
               label={t('fig.spinLabel', { name: tl(el.name) })}
             />
           </section>
+          <div className="value-card">
+            <div className="row">
+              {s.flying && <Toggle label={t('spin.flying') + ' (F)'} on={flying} set={setFlying} />}
+              {s.changeFoot && <Toggle label={t('spin.changeFoot') + ' (C)'} on={changeFoot} set={setChangeFoot} />}
+            </div>
+            <LevelPicker level={level} setLevel={setLevel} />
+            {valid ? <ValueBlock code={code} grade={grade} setGrade={setGrade} /> : <p className="error">{t('spin.notExists')}</p>}
+          </div>
           <div className="fact-grid">
             <div className="fact"><span className="k">{t('spin.foot')}</span><span className="v">{settings.rotation === 'cw' ? t('spin.footCw') : t('spin.footCcw')}</span></div>
             <div className="fact"><span className="k">{t('el.code')}</span><span className="v">{code}</span></div>

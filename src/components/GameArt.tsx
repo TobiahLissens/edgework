@@ -1,5 +1,8 @@
 import type { GameId } from '../lib/games';
 
+/** Each game takes one accent from the active theme, so its screens suit every theme. */
+export const GAME_ACCENT: Record<GameId, string> = { jump: 'var(--ice)', code: 'var(--lilac)', value: 'var(--rose)' };
+
 /**
  * Emblems for the game cards, drawn in a 160×96 box. `currentColor` is the game's accent;
  * var(--ink) and var(--surface) keep the details readable in every theme.

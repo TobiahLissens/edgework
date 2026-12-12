@@ -28,6 +28,7 @@ export function Calculator() {
   const goe = round2(scored.reduce((a, s) => a + s.goe, 0));
   const tes = round2(bv + goe);
   const rules = checks(scored, state.segment);
+  const issues = rules.filter((r) => r.ok === false).length;
 
   const setItems = (next: ProgramItem[]) => setState((s) => ({ ...s, items: { ...s.items, [s.segment]: next } }));
   const add = () => {
@@ -60,8 +61,8 @@ export function Calculator() {
       </div>
       <div className="cols">
         <div className="col-main" style={{ flexBasis: 600 }}>
-          <div className="scroll-x">
-            <table className="tt" style={{ minWidth: 520 }}>
+          <div className="calc-table-wrap">
+            <table className="tt calc-table">
               <thead>
                 <tr>
                   <th scope="col" style={{ width: '6%' }}>#</th>
@@ -78,10 +79,10 @@ export function Calculator() {
                 )}
                 {scored.map((s, i) => (
                   <tr key={i}>
-                    <td className="muted">{i + 1}</td>
-                    <th scope="row" style={{ fontWeight: 700 }}>{s.code}</th>
-                    <td className="num">{s.bv.toFixed(2)}</td>
-                    <td>
+                    <td className="muted c-n">{i + 1}</td>
+                    <th scope="row" className="c-code" style={{ fontWeight: 700 }}>{s.code}</th>
+                    <td className="num c-bv"><span className="c-label">{t('calc.bv')} </span>{s.bv.toFixed(2)}</td>
+                    <td className="c-goe">
                       <select
                         className="goe-select"
                         value={items[i].grade}
@@ -92,8 +93,8 @@ export function Calculator() {
                       </select>{' '}
                       <span className="small muted">{fmt(s.goe, true)}</span>
                     </td>
-                    <td className="num" style={{ fontWeight: 700 }}>{s.points.toFixed(2)}</td>
-                    <td>
+                    <td className="num c-pts" style={{ fontWeight: 700 }}>{s.points.toFixed(2)}</td>
+                    <td className="c-x">
                       <button type="button" className="icon-btn" aria-label={t('calc.remove', { code: s.code })} onClick={() => setItems(items.filter((_, k) => k !== i))}>×</button>
                     </td>
                   </tr>
@@ -101,12 +102,12 @@ export function Calculator() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td />
-                  <th scope="row">{t('calc.total')}</th>
-                  <td className="num">{bv.toFixed(2)}</td>
-                  <td>{fmt(goe, true)}</td>
-                  <td className="num">{tes.toFixed(2)}</td>
-                  <td />
+                  <td className="c-n" />
+                  <th scope="row" className="c-code">{t('calc.total')}</th>
+                  <td className="num c-bv"><span className="c-label">{t('calc.bv')} </span>{bv.toFixed(2)}</td>
+                  <td className="c-goe"><span className="c-label">GOE </span>{fmt(goe, true)}</td>
+                  <td className="num c-pts">{tes.toFixed(2)}</td>
+                  <td className="c-x" />
                 </tr>
               </tfoot>
             </table>
@@ -124,7 +125,7 @@ export function Calculator() {
             <span style={{ fontFamily: 'var(--display)', fontSize: 52, fontWeight: 700, lineHeight: 1, color: 'var(--ice)' }}>{tes.toFixed(2)}</span>
             <span className="small muted">{t('calc.techSub', { bv: bv.toFixed(2), goe: fmt(goe, true) })}</span>
           </div>
-          <div className="panel">
+          <div className="panel" id="rules">
             <h2 className="h2">{t('calc.rules')} · {t(state.segment === 'sp' ? 'calc.sp' : 'calc.fs')}</h2>
             {rules.map((r) => (
               <div key={r.key} className="check">
@@ -136,6 +137,12 @@ export function Calculator() {
           </div>
         </aside>
       </div>
+      {/* Phones: the score stays in view while editing the list. */}
+      <a href="#rules" className="calc-bar" onClick={(e) => { e.preventDefault(); document.getElementById('rules')?.scrollIntoView({ behavior: 'smooth' }); }}>
+        <span className="calc-bar-score">{tes.toFixed(2)}</span>
+        <span className="small">{t('calc.techSub', { bv: bv.toFixed(2), goe: fmt(goe, true) })}</span>
+        <span className={'calc-bar-rules ' + (issues ? 'bad' : 'ok')}>{issues ? '! ' + issues : '✓'}</span>
+      </a>
     </div>
   );
 }
