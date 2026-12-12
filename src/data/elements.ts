@@ -66,6 +66,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 26 C 18 28, 34 24, 46 14 M50 10 l2 -2 M54 8 h0.1',
     keywords: ['toeloop', 'toe-loop', 'teensprong'],
     jump: { jump: 'T', toe: true, takeoff: 'RBO', landing: 'RBO', toeFoot: 'L', entry: l('a forward inside three turn', 'een voorwaartse binnendrie') },
+    videos: [{ id: '6a3URzAHPGQ', title: 'How To Do The Toe Loop Jump - In Figure Skates!' }],
     related: ['loop', 'flip']
   },
   {
@@ -82,6 +83,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 24 C 14 26, 22 22, 26 14 C 28 22, 40 24, 50 14 M55 10 h0.1',
     keywords: ['salchow', 'sal'],
     jump: { jump: 'S', toe: false, takeoff: 'LBI', landing: 'RBO', entry: l('a forward outside three turn', 'een voorwaartse buitendrie') },
+    videos: [{ id: 'HtaJjqL64lE', title: 'How To Do A Salchow Jump in Figure Skates!' }],
     related: ['flip', 'loop']
   },
   {
@@ -99,6 +101,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 24 C 18 24, 30 20, 36 12 a6 6 0 1 1 6 6 C 48 18, 54 16, 60 12',
     keywords: ['rittberger', 'loop'],
     jump: { jump: 'Lo', toe: false, takeoff: 'RBO', landing: 'RBO', entry: l('back crossovers, then a check on the right back outside edge', 'achterwaartse overstappen, dan stilhouden op de rechter achterwaartse buitenkant') },
+    videos: [{ id: 'StACSROyvo8', title: 'How To Do The Loop Jump In Figure Skates! - Rittberger Jump Tutorial' }],
     related: ['toe-loop', 'euler']
   },
   {
@@ -115,6 +118,10 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 24 C 12 24, 18 22, 22 16 L25 22 C 34 26, 44 22, 52 12 M56 8 h0.1',
     keywords: ['flip', 'toe'],
     jump: { jump: 'F', toe: true, takeoff: 'LBI', landing: 'RBO', toeFoot: 'R', entry: l('a forward outside three turn or a mohawk', 'een voorwaartse buitendrie of een mohawk') },
+    videos: [
+      { id: 'sKc7D8Ks7w4', title: 'How To Do A Flip Jump - In Figure Skates!', note: l('Flip tutorial', 'Flip-uitleg') },
+      { id: 'MGRgd--lWUk', title: 'Flip Jump Exercises for Figure Skaters', note: l('Flip drills', 'Flip-oefeningen') }
+    ],
     related: ['lutz', 'salchow']
   },
   {
@@ -151,6 +158,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 10 C 16 12, 26 18, 32 24 M36 26 C 44 26, 54 22, 60 14',
     keywords: ['axel', 'axel paulsen'],
     jump: { jump: 'A', toe: false, takeoff: 'LFO', landing: 'RBO', entry: l('a glide on a forward outside edge, often after back crossovers', 'een glijfase op een voorwaartse buitenkant, vaak na achterwaartse overstappen') },
+    videos: [{ id: 'SOhFsUufCNM', title: 'Axel Jump Tutorial: Take Off, Skating Foot, Free Side & How to Start Rotation' }],
     related: ['loop', 'lutz']
   },
   {
@@ -168,6 +176,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 22 C 16 22, 24 18, 28 12 M32 10 C 38 16, 48 20, 60 20',
     keywords: ['euler', 'half loop', 'halve loop', 'thoren'],
     jump: { jump: 'Lo', toe: false, takeoff: 'RBO', landing: 'LBI', entry: l('the landing of the jump before it', 'de landing van de sprong ervoor') },
+    videos: [{ id: '3hUA8Az_4vs', title: 'How To Do A Euler Jump / Half Loop Jump' }],
     related: ['loop', 'salchow', 'flip']
   },
 
@@ -186,6 +195,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M32 16 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 M32 16 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0',
     keywords: ['scratch', 'biellmann', 'crossfoot', 'staande', 'pirouette', 'spin'],
     spin: { position: 'U', flying: true, changeFoot: true },
+    videos: [{ id: 'RkEqkuRy2xA', title: 'Learn Upright Spins: Beginner-Friendly Tips & Drills' }],
     related: ['layback-spin', 'combination-spin']
   },
   {
@@ -202,6 +212,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M32 16 m-13 0 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 M32 16 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 M32 16 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
     keywords: ['sit', 'zit', 'pancake', 'cannonball', 'pirouette', 'spin'],
     spin: { position: 'S', flying: true, changeFoot: true },
+    videos: [{ id: 'gy5ais3A1qU', title: 'How To Do A Sit Spin Tutorial ~Figure Skating' }],
     related: ['camel-spin', 'combination-spin']
   },
   {
@@ -219,6 +230,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M32 16 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 M18 16 H6',
     keywords: ['camel', 'arabesque', 'pirouette', 'spin'],
     spin: { position: 'C', flying: true, changeFoot: true },
+    videos: [{ id: 'PCROWY0l3v8', title: 'Learn To Do The Camel Spin in Figure Skates!' }],
     related: ['sit-spin', 'combination-spin']
   },
   {
@@ -235,6 +247,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M32 16 m-11 0 a11 11 0 1 0 22 0 a11 11 0 1 0 -22 0 M24 8 C 28 4, 36 4, 40 8',
     keywords: ['layback', 'biellmann', 'pirouette', 'spin'],
     spin: { position: 'L', flying: true, changeFoot: true },
+    videos: [{ id: '7suDzMRowC0', title: 'Learn To Do A Layback Spin- In Figure Skates!' }],
     related: ['upright-spin']
   },
   {
@@ -285,7 +298,6 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 24 C 18 22, 28 16, 32 6 C 36 16, 46 22, 60 24',
     keywords: ['three', 'drie', '3', 'driedraai'],
     turn: { kind: 'three' },
-    videos: [],
     related: ['bracket', 'mohawk']
   },
   {
@@ -302,6 +314,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 8 C 18 10, 28 16, 32 26 C 36 16, 46 10, 60 8',
     keywords: ['bracket', 'beugel'],
     turn: { kind: 'bracket' },
+    videos: [{ id: 'xPqP2LQxwmg', title: 'How To Do Bracket Turns in Figure Skates', note: l('brackets in general, not this exact variant', 'brackets in het algemeen, niet precies deze variant') }],
     related: ['three-turn', 'counter']
   },
   {
@@ -318,6 +331,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 26 C 14 12, 24 8, 32 12 C 40 16, 50 14, 60 4',
     keywords: ['rocker'],
     turn: { kind: 'rocker' },
+    videos: [{ id: 'D16dJ8t3QNs', title: 'How to Learn Rocker Turns/Step-by-Step Tutorial for Skaters', note: l('all rocker turns, not this exact variant', 'alle rockers, niet precies deze variant') }],
     related: ['counter', 'three-turn']
   },
   {
@@ -350,6 +364,7 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 20 C 12 20, 16 14, 22 14 C 28 14, 26 22, 32 22 C 38 22, 36 14, 42 14 C 48 14, 52 20, 60 20',
     keywords: ['twizzle'],
     turn: { kind: 'twizzle' },
+    videos: [{ id: '9jtXH-cnyeo', title: 'How To Do A Twizzle! - Figure Skating Tutorial' }],
     related: ['three-turn', 'loop-turn']
   },
   {

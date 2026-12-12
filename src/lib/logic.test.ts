@@ -7,6 +7,7 @@ import { describeCode } from './describe';
 import { elementForCode, search, suggest } from './search';
 import { ELEMENTS, mirrorEdge } from '../data/elements';
 import { lowestValue } from './value';
+import { VARIANT_VIDEOS } from '../data/videos';
 import { en } from '../i18n/en';
 import { nl } from '../i18n/nl';
 
@@ -143,5 +144,11 @@ describe('content', () => {
   });
   it('Dutch has every UI string', () => {
     expect(Object.keys(nl).sort()).toEqual(Object.keys(en).sort());
+  });
+  it('video ids look like YouTube ids and are not repeated across elements', () => {
+    const ids = [...ELEMENTS.flatMap((e) => (e.videos ?? []).map((v) => v.id)), ...Object.values(VARIANT_VIDEOS).map((v) => v.id)];
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{11}$/);
+    const perElement = ELEMENTS.flatMap((e) => (e.videos ?? []).map((v) => v.id));
+    expect(new Set(perElement).size).toBe(perElement.length);
   });
 });

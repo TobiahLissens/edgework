@@ -18,6 +18,40 @@ export const VARIANT_VIDEOS: Record<string, Video> = {
     title: 'How To Do Backward Three-Turns on Ice!! - Figure Skating Tutorial',
     note: { en: 'covers both backward three turns', nl: 'behandelt beide achterwaartse drieën' }
   },
+  'bracket-B-O': { id: '_5leQ8gs0aA', title: 'Master the Backward Outside Bracket - Skating Exercises, Technique & Common Errors' },
+  'bracket-B-I': {
+    id: 'znJ1JJMOvXI',
+    title: 'Learn To Do Backward Brackets - Figure Skating Tutorial',
+    note: { en: 'covers backward brackets', nl: 'behandelt achterwaartse brackets' }
+  },
+  'rocker-F-O': { id: 'qy8uL8KuReA', title: 'Learn Forward Outside Rocker Turns - On Ice!' },
+  'rocker-F-I': { id: 't4gMnvNNdN0', title: 'Learn Forward Inside Rocker Turns - On Ice!' },
+  'counter-F-O': {
+    id: 'MgHNtRr2O80',
+    title: 'Learn To Do Forward Counter Turns - In Figure Skates!',
+    note: { en: 'covers both forward counters', nl: 'behandelt beide voorwaartse counters' }
+  },
+  'counter-F-I': {
+    id: 'MgHNtRr2O80',
+    title: 'Learn To Do Forward Counter Turns - In Figure Skates!',
+    note: { en: 'covers both forward counters', nl: 'behandelt beide voorwaartse counters' }
+  },
+  'counter-B-O': {
+    id: 'b-t7iOyjGHM',
+    title: 'Learn To Do Backward Counter Turns - In Figure Skates!',
+    note: { en: 'covers both backward counters', nl: 'behandelt beide achterwaartse counters' }
+  },
+  'counter-B-I': {
+    id: 'b-t7iOyjGHM',
+    title: 'Learn To Do Backward Counter Turns - In Figure Skates!',
+    note: { en: 'covers both backward counters', nl: 'behandelt beide achterwaartse counters' }
+  },
+  'mohawk-F-O': { id: 'fJZcOS_dbHk', title: 'How to do Forward Outside Mohawk - Figure Skating Technique' },
+  'mohawk-B-I': {
+    id: 'weGCbhbGU-U',
+    title: 'How To: Backwards Inside Open and Closed Mohawks',
+    note: { en: 'open and closed versions', nl: 'open en gesloten versie' }
+  },
   'mohawk-F-I': { id: 'XLt_wKhZvS0', title: 'How to Do a Forward Inside Mohawk (C-Step) In Figure Skating' },
   'choctaw-F-O': { id: 'g22TnfG8qOM', title: 'How To Do Forward Outside Choctaws (S-Step Tutorial)' },
   'choctaw-F-I': { id: 'ST9-dNTC28s', title: "Learn Forward Inside Choctaw 'S- Steps' in Figure Skates!" },
