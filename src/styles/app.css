@@ -482,3 +482,11 @@ p{margin:0}
 .vstrip i.move{background:transparent;border:1.5px dashed var(--k)}
 .vstrip i.missing{background:var(--line2);opacity:.6}
 .prog-card .tag{margin-left:0}
+/* Chips are as long as the element; a short chip's label runs past its end. */
+.tl-chip{min-width:0;overflow:visible;padding:0 6px}
+.tl-chip b{position:relative;z-index:1;text-shadow:0 0 3px var(--surface),0 0 3px var(--surface)}
+.tl-dur{margin-left:8px;font-size:12px;font-weight:700;color:var(--muted);position:relative;z-index:1;text-shadow:0 0 3px var(--surface)}
+.rh{position:absolute;top:-1px;bottom:-1px;width:12px;cursor:ew-resize;touch-action:none;z-index:2;display:flex;align-items:center;justify-content:center}
+.rh.start{left:-7px}
+.rh.end{right:-7px}
+.rh::after{content:'';width:6px;height:22px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}

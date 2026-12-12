@@ -50,7 +50,9 @@ export function MusicView({ p, change, say }: { p: Program; change: Change; say:
   const taps = useRef<number[]>([]);
   const times = startTimes(p);
   const len = player.length;
-  const width = Math.ceil(len * pps) + 40;
+  // Wide enough for the music and for an element that runs past its end.
+  const lastEnd = Math.max(len, ...p.items.map((it, i) => times[i] + durationOf(it)));
+  const width = Math.ceil(lastEnd * pps) + 60;
   const show = p.segment === 'show';
   const rule = lengthRule(p.segment, p);
 
@@ -126,20 +128,59 @@ export function MusicView({ p, change, say }: { p: Program; change: Change; say:
   const beat = p.bpm ? 60 / p.bpm : 0;
 
   const chip = (c: { it: PlanItem; i: number; start: number; end: number; lane: number }, laneH: number) => {
-    const w = Math.max(30, (c.end - c.start) * pps);
+    const w = Math.max(12, (c.end - c.start) * pps);
+    const isSel = sel === c.it.id;
+    /** Drag an edge of the selected chip: the right edge sets the length, the left edge the start with the end kept. */
+    const resize = (side: 'start' | 'end') => (e: React.PointerEvent<HTMLSpanElement>) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const el = e.currentTarget;
+      el.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, t0 = c.start, end0 = c.end, tag = 'resize-' + c.it.id + '-' + e.timeStamp;
+      const onMove = (ev: PointerEvent) => {
+        const dx = (ev.clientX - x0) / pps;
+        change((q) => {
+          const f = fixTimes(q);
+          return {
+            ...f,
+            items: f.items.map((x) => {
+              if (x.id !== c.it.id) return x;
+              if (side === 'end') return { ...x, dur: Math.min(120, Math.max(1, snapT(end0 + dx) - t0)) };
+              const start = Math.max(0, Math.min(end0 - 1, snapT(t0 + dx)));
+              return { ...x, t: start, dur: Math.min(120, end0 - start) };
+            })
+          };
+        }, tag);
+      };
+      const onUp = () => {
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        settle(tag);
+      };
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+    };
     return (
       <button
         key={c.it.id}
         type="button"
         className={'tl-chip' + (c.it.free ? ' move' : '') + (sel === c.it.id ? ' sel' : '')}
         style={{ left: c.start * pps, width: w, top: 4 + c.lane * laneH, ['--k' as string]: colourOf(c.it) }}
-        aria-label={t('pl.chipLabel', { code: c.it.code, at: clock(c.start) })}
+        aria-label={t('pl.chipLabel', { code: c.it.code, at: clock(c.start), len: Math.round(c.end - c.start) })}
         aria-pressed={sel === c.it.id}
         onClick={() => setSel(c.it.id)}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           e.preventDefault();
           const step = e.shiftKey ? 5 : beat && snapOn ? beat : 1;
+          if (e.altKey) {
+            // Alt + arrows change the length.
+            const d = Math.min(120, Math.max(1, Math.round((c.end - c.start + (e.key === 'ArrowLeft' ? -step : step)) * 10) / 10));
+            change((q) => ({ ...q, items: q.items.map((x) => (x.id === c.it.id ? { ...x, dur: d } : x)) }), 'len-' + c.it.id);
+            return;
+          }
           setTime(c.it.id, snapT(c.start + (e.key === 'ArrowLeft' ? -step : step)), 'nudge-' + c.it.id);
           settle('nudge-' + c.it.id);
         }}
@@ -166,6 +207,13 @@ export function MusicView({ p, change, say }: { p: Program; change: Change; say:
         }}
       >
         <b>{c.it.code}</b>
+        {isSel && <span className="tl-dur">{Math.round((c.end - c.start) * 10) / 10} s</span>}
+        {isSel && (
+          <>
+            <span className="rh start" onPointerDown={resize('start')} title={t('pl.resizeStart')} aria-hidden="true" />
+            <span className="rh end" onPointerDown={resize('end')} title={t('pl.resizeEnd')} aria-hidden="true" />
+          </>
+        )}
       </button>
     );
   };
