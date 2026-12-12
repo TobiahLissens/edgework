@@ -39,7 +39,7 @@ export const en = {
   'diff.3': 'Advanced',
   'card.from': 'from {bv}',
   'card.noScore': 'Not scored alone',
-  'card.comboOnly': 'Only in combinations',
+  'card.comboOnly': 'Combos only',
 
   // element page common
   'el.back': 'All elements',

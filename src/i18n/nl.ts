@@ -39,7 +39,7 @@ export const nl: Record<keyof typeof en, string> = {
   'diff.3': 'Expert',
   'card.from': 'vanaf {bv}',
   'card.noScore': 'Telt niet apart',
-  'card.comboOnly': 'Alleen in combinaties',
+  'card.comboOnly': 'Alleen in combinatie',
 
   'el.back': 'Alle elementen',
   'el.baseValue': 'Basiswaarde',

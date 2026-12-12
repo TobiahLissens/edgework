@@ -147,9 +147,9 @@ function ElementCard({ e }: { e: Element }) {
       <div className="meta">
         <Difficulty level={e.difficulty} label={t(('diff.' + e.difficulty) as 'diff.1')} />
         {v === undefined ? (
-          <span className="tag">{t('card.noScore')}</span>
+          <span className="val">{t('card.noScore')}</span>
         ) : v === 0 ? (
-          <span className="tag">{t('card.comboOnly')}</span>
+          <span className="val">{t('card.comboOnly')}</span>
         ) : (
           <span className="val">{t('card.from', { bv: v.toFixed(2) })}</span>
         )}

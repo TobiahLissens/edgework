@@ -124,7 +124,8 @@ p{margin:0}
 .el-card .name{font-family:var(--display);font-size:24px;font-weight:700;line-height:1.1}
 .el-card .code{font-family:var(--display);font-style:italic;font-size:18px;font-weight:600;color:var(--rose)}
 .el-card .sum{font-size:14px;line-height:1.5;color:var(--muted);flex:1}
-.el-card .tag{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--raised);color:var(--muted)}
+.el-card .val{white-space:nowrap}
+.el-card .meta{gap:12px}
 .cat-group{--cat:var(--ice);display:flex;flex-direction:column;gap:14px}
 .cat-head{display:flex;align-items:center;gap:10px;padding-top:6px}
 .cat-head::before{content:'';width:12px;height:12px;border-radius:4px;background:var(--cat)}
