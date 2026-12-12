@@ -8,7 +8,7 @@ import { ElementHeader, Related } from '../components/ElementHeader';
 import { Segmented } from '../components/Segmented';
 import { BladeAnimation } from '../components/BladeAnimation';
 import { Videos } from '../components/Video';
-import { Trace } from '../components/Trace';
+import { LoopTracing } from '../components/LoopTracing';
 
 export function VariantPickers({ foot, dir, edge, setFoot, setDir, setEdge, footLabel }: {
   foot: Foot; dir: Dir; edge: Edge;
@@ -57,7 +57,7 @@ export function TurnPage({ el }: { el: Element }) {
             {animated ? (
               <BladeAnimation kind={kind} foot={foot} dir={dir} edge={edge} variantLabel={variant} />
             ) : (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0' }}><Trace d={el.trace} width={320} /></div>
+              <LoopTracing kind={kind === 'twizzle' ? 'twizzle' : 'loop'} foot={foot} variantLabel={variant} />
             )}
           </section>
           <div className="fact-grid">

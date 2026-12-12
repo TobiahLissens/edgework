@@ -1,5 +1,6 @@
 import type { L } from '../i18n';
 import type { Jump } from '../lib/sov';
+import { LOOP_TURN_ICON, TWIZZLE_ICON } from '../lib/tracings';
 
 export type Category = 'jump' | 'spin' | 'turn' | 'step' | 'sequence';
 export type TurnKind = 'three' | 'bracket' | 'rocker' | 'counter' | 'twizzle' | 'loop';
@@ -361,7 +362,7 @@ export const ELEMENTS: Element[] = [
       'Een doorlopende, snelle rotatie op één voet die over het ijs blijft bewegen in plaats van ter plaatse te draaien. In een stappenserie moet een twizzle minstens twee omwentelingen hebben om als moeilijke draai te tellen.'
     ),
     difficulty: 3,
-    trace: 'M4 20 C 12 20, 16 14, 22 14 C 28 14, 26 22, 32 22 C 38 22, 36 14, 42 14 C 48 14, 52 20, 60 20',
+    trace: TWIZZLE_ICON,
     keywords: ['twizzle'],
     turn: { kind: 'twizzle' },
     videos: [{ id: '9jtXH-cnyeo', title: 'How To Do A Twizzle! - Figure Skating Tutorial' }],
@@ -378,7 +379,7 @@ export const ELEMENTS: Element[] = [
       'De schaatser draait op één voet door een kleine, ronde lus en blijft op dezelfde kant en richting. Anders dan bij de andere draaien is er geen punt: het spoor blijft helemaal rond.'
     ),
     difficulty: 3,
-    trace: 'M4 24 C 16 24, 26 20, 30 14 a6 6 0 1 1 6 8 C 44 22, 52 22, 60 24',
+    trace: LOOP_TURN_ICON,
     keywords: ['loop turn', 'lus'],
     turn: { kind: 'loop' },
     related: ['twizzle', 'rocker']
