@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { mirrorEdge, type Element } from '../data/elements';
 import { useT } from '../i18n';
 import { baseValue, exists, fmt, goePoints, jumpCode, total, type EdgeCall, type RotationCall } from '../lib/sov';
@@ -9,6 +9,8 @@ import { GoeGrid, goeNote } from '../components/GoePanel';
 import { Errors, PlusGoe } from '../components/GoeLists';
 import { Videos } from '../components/Video';
 import { Segmented } from '../components/Segmented';
+import { SideFigure } from '../components/SideFigure';
+import { jumpTimeline, type FigureJump } from '../lib/figure';
 
 const ROT_KEYS = ['jump.single', 'jump.double', 'jump.triple', 'jump.quad', 'jump.quint'] as const;
 
@@ -30,7 +32,9 @@ export function JumpPage({ el }: { el: Element }) {
   const bv = baseValue(code) ?? 0;
   const goe = goePoints(code, grade) ?? 0;
   const cw = settings.rotation === 'cw';
-  const airRevs = revs + (isAxel ? 0.5 : 0);
+  const airRevs = isEuler ? 1 : revs + (isAxel ? 0.5 : 0);
+  const figJump: FigureJump = isEuler ? 'Eu' : info.jump;
+  const timeline = useMemo(() => jumpTimeline(figJump, airRevs), [figJump, airRevs]);
 
   const facts = [
     { k: t('jump.takeoff'), v: info.takeoff && edgeName(mirrorEdge(info.takeoff, cw), lang) + ' · ' + mirrorEdge(info.takeoff, cw) },
@@ -128,22 +132,21 @@ export function JumpPage({ el }: { el: Element }) {
             </div>
           )}
 
-          <div className="spinner-wrap">
-            <div
-              className="spinner"
-              aria-hidden="true"
-              style={{ ['--turns' as string]: String(airRevs), animation: `${cw ? 'cw' : 'ccw'} ${0.6 + airRevs * 0.35}s cubic-bezier(.3,.1,.3,1) infinite` }}
+          <section className="panel">
+            <SideFigure
+              timeline={timeline}
+              cw={cw}
+              resetKey={`${figJump}-${airRevs}`}
+              label={t('fig.jumpLabel', { name: tl(el.name) })}
             />
-            <div className="stack" style={{ gap: 8 }}>
-              <Segmented
-                label={t('jump.iRotate')}
-                value={settings.rotation}
-                onChange={(v) => update({ rotation: v })}
-                options={[{ value: 'ccw', label: t('jump.ccw') }, { value: 'cw', label: t('jump.cw') }]}
-              />
-              <span className="small muted">{t('jump.swapNote')}</span>
-            </div>
-          </div>
+            <Segmented
+              label={t('jump.iRotate')}
+              value={settings.rotation}
+              onChange={(v) => update({ rotation: v })}
+              options={[{ value: 'ccw', label: t('jump.ccw') }, { value: 'cw', label: t('jump.cw') }]}
+            />
+            <span className="small muted">{t('jump.swapNote')}</span>
+          </section>
 
           <div className="fact-grid">
             {facts.map((f) => (

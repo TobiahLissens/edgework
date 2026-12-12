@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Element } from '../data/elements';
 import { useT } from '../i18n';
 import { baseValue, exists, fmt, goePoints, LEVELS, spinCode, total, type Level } from '../lib/sov';
@@ -7,6 +7,8 @@ import { ElementHeader, Related } from '../components/ElementHeader';
 import { GoeGrid, goeNote } from '../components/GoePanel';
 import { Errors, PlusGoe } from '../components/GoeLists';
 import { Videos } from '../components/Video';
+import { SideFigure } from '../components/SideFigure';
+import { spinTimeline } from '../lib/figure';
 
 export function ValueBlock({ code, grade, setGrade, choreo = false }: { code: string; grade: number; setGrade: (g: number) => void; choreo?: boolean }) {
   const { t } = useT();
@@ -58,7 +60,7 @@ function Toggle({ label, on, set, disabled }: { label: string; on: boolean; set:
 }
 
 export function SpinPage({ el }: { el: Element }) {
-  const { t } = useT();
+  const { t, tl } = useT();
   const { settings } = useSettings();
   const s = el.spin!;
   const [flying, setFlying] = useState(false);
@@ -67,6 +69,7 @@ export function SpinPage({ el }: { el: Element }) {
   const [grade, setGrade] = useState(0);
   const code = spinCode(s.position, { flying, changeFoot }, level);
   const valid = exists(code);
+  const timeline = useMemo(() => spinTimeline(s.position, flying, changeFoot), [s.position, flying, changeFoot]);
 
   return (
     <div className="wrap page">
@@ -81,6 +84,14 @@ export function SpinPage({ el }: { el: Element }) {
             <LevelPicker level={level} setLevel={setLevel} />
             {valid ? <ValueBlock code={code} grade={grade} setGrade={setGrade} /> : <p className="error">{t('spin.notExists')}</p>}
           </div>
+          <section className="panel">
+            <SideFigure
+              timeline={timeline}
+              cw={settings.rotation === 'cw'}
+              resetKey={code}
+              label={t('fig.spinLabel', { name: tl(el.name) })}
+            />
+          </section>
           <div className="fact-grid">
             <div className="fact"><span className="k">{t('spin.foot')}</span><span className="v">{settings.rotation === 'cw' ? t('spin.footCw') : t('spin.footCcw')}</span></div>
             <div className="fact"><span className="k">{t('el.code')}</span><span className="v">{code}</span></div>

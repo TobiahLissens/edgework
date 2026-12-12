@@ -138,12 +138,6 @@ p{margin:0}
 .goe-grid button.neg{background:var(--neg-bg);border-color:var(--neg-line)}
 .goe-grid button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
 @media (max-width:560px){.goe-grid{grid-template-columns:repeat(6,1fr)}}
-.spinner-wrap{display:flex;align-items:center;gap:16px}
-.spinner{width:64px;height:64px;border-radius:50%;border:2px dashed var(--line2);position:relative;flex:none}
-.spinner::after{content:'';position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--rose)}
-@keyframes ccw{to{transform:rotate(calc(var(--turns) * -360deg))}}
-@keyframes cw{to{transform:rotate(calc(var(--turns) * 360deg))}}
-@media (prefers-reduced-motion:reduce){.spinner{animation:none !important}}
 .calls{display:flex;flex-wrap:wrap;gap:8px}
 .call{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);display:inline-flex;align-items:center;gap:8px;font-size:14px}
 .call b{font-family:var(--display);font-style:italic;font-size:18px;color:var(--rose)}

@@ -1,0 +1,131 @@
+import { useMemo } from 'react';
+import { mirrorEdge } from '../data/elements';
+import { useT } from '../i18n';
+import { sceneAt, skeleton, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
+import { AnimControls, useAnimClock } from './AnimControls';
+
+const S = 74; // pixels per body unit
+const GY = 214; // the ice
+const H = 240;
+const W = 520;
+const colour = (f: Foot) => (f === 'R' ? 'var(--ice)' : 'var(--rose)');
+const other = (f: Foot): Foot => (f === 'L' ? 'R' : 'L');
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+interface Seg { a: [number, number]; b: [number, number]; z: number; w: number; c: string; depth: boolean }
+
+function revText(n: number, halves: boolean) {
+  if (!halves) return String(Math.floor(n + 1e-3));
+  const h = Math.floor(n * 2 + 1e-3) / 2;
+  const whole = Math.floor(h);
+  return h % 1 ? (whole ? whole : '') + '½' : String(whole);
+}
+
+/**
+ * A side view of the skater doing a jump or a spin, with the same controls
+ * as the blade animation. `cw` mirrors everything for a clockwise skater.
+ */
+export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeline; cw: boolean; resetKey: string; label: string }) {
+  const { t } = useT();
+  const clock = useAnimClock(timeline.duration, resetKey, 3, 0.5);
+  const sc = sceneAt(timeline, clock.time);
+
+  const { ox, trail, squeeze } = useMemo(() => {
+    let min = Infinity, max = -Infinity;
+    for (const v of timeline.x) { min = Math.min(min, v); max = Math.max(max, v); }
+    // Squeeze the travel, not the skater, to fit the frame.
+    const squeeze = Math.min(1, (W - 120) / ((max - min) * S || 1));
+    const ox = W / 2 - ((min + max) / 2) * S * squeeze;
+    const trail: [number, number, number][] = []; // screen x0, x1, end time
+    let start = -1;
+    const n = timeline.x.length;
+    for (let j = 0; j <= n; j++) {
+      const on = j < n && !timeline.air[j];
+      if (on && start < 0) start = j;
+      if (!on && start >= 0) {
+        trail.push([ox + timeline.x[start] * S * squeeze, ox + timeline.x[j - 1] * S * squeeze, start / (n - 1)]);
+        start = -1;
+      }
+    }
+    return { ox, trail, squeeze };
+  }, [timeline]);
+
+  const sk = skeleton(sc.pose);
+  const P = (v: V3): [number, number, number] => {
+    const w = toWorld(v, sc.yaw);
+    return [ox + sc.x * S * squeeze + w[0] * S, GY - (sc.y + w[1]) * S, cw ? -w[2] : w[2]];
+  };
+  const shown = (f: Foot) => (cw ? other(f) : f);
+  const segs: Seg[] = [];
+  const line = (a: V3, b: V3, w: number, c: string, depth = true) => {
+    const pa = P(a), pb = P(b);
+    segs.push({ a: [pa[0], pa[1]], b: [pb[0], pb[1]], z: (pa[2] + pb[2]) / 2, w, c, depth });
+  };
+  for (const l of sk.legs) {
+    const c = colour(shown(l.side));
+    line(l.hip, l.knee, 9, c);
+    line(l.knee, l.ankle, 8, c);
+    line(l.ankle, l.toe, 7, c);
+    line(l.heel, l.tip, 2.2, 'var(--ink)');
+  }
+  for (const a of sk.arms) {
+    line(a.shoulder, a.elbow, 6, 'var(--ink)');
+    line(a.elbow, a.hand, 5, 'var(--ink)');
+  }
+  line(sk.legs[0].hip, sk.legs[1].hip, 11, 'var(--ink)', false);
+  line(sk.pelvis, sk.neck, 15, 'var(--ink)', false);
+  line(sk.arms[0].shoulder, sk.arms[1].shoulder, 9, 'var(--ink)', false);
+  segs.sort((p, q) => p.z - q.z);
+
+  const head = P(sk.head);
+  const nose = P(sk.nose);
+  const facingUs = nose[2] > head[2] + 0.02;
+  const eye: [number, number] = [head[0] + (nose[0] - head[0]) * 0.55, head[1] + (nose[1] - head[1]) * 0.55 - 1];
+  const rootX = ox + sc.x * S * squeeze;
+  const lift = clamp(sc.y > 0 ? (sc.y - (timeline.y[0] ?? 0)) / 0.6 : 0);
+
+  const lab = sc.label;
+  const parts: string[] = [];
+  if (lab) {
+    parts.push(t(lab.key as 'fig.entry'));
+    if (lab.edge) parts.push(mirrorEdge(lab.edge, cw));
+    if (lab.foot) parts.push(t(shown(lab.foot) === 'L' ? 'fig.leftFoot' : 'fig.rightFoot'));
+  }
+  const revs = sc.revs >= (timeline.halves ? 0.5 : 1) ? revText(sc.revs, timeline.halves) : '';
+
+  return (
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={label}>
+        <line x1="0" x2={W} y1={GY + 1.5} y2={GY + 1.5} stroke="var(--line2)" strokeWidth="2" />
+        {trail.map(([x0, x1, start], i) =>
+          clock.time >= start ? (
+            <line key={i} x1={x0} x2={Math.min(x1, rootX)} y1={GY + 1.5} y2={GY + 1.5} stroke="var(--ice)" strokeWidth="3.5" strokeLinecap="round" opacity="0.55" />
+          ) : null
+        )}
+        <ellipse cx={rootX} cy={GY + 2} rx={24 - 12 * lift} ry={4 - 1.5 * lift} fill="var(--ink)" opacity={0.12 - 0.06 * lift} />
+        {segs.map((s, i) => (
+          <line
+            key={i}
+            x1={s.a[0].toFixed(1)} y1={s.a[1].toFixed(1)} x2={s.b[0].toFixed(1)} y2={s.b[1].toFixed(1)}
+            stroke={s.c} strokeWidth={s.w} strokeLinecap="round"
+            opacity={s.depth ? (0.5 + 0.5 * clamp((s.z + 0.12) / 0.24)).toFixed(2) : undefined}
+          />
+        ))}
+        <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="8" fill="var(--ink)" />
+        {facingUs && <circle cx={eye[0].toFixed(1)} cy={eye[1].toFixed(1)} r="1.8" fill="var(--bg)" />}
+        <text x="14" y="24" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
+        {revs && (
+          <text x={W - 14} y="24" textAnchor="end" fill="var(--rose)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">
+            {t('fig.revs', { n: revs })}
+          </text>
+        )}
+      </svg>
+      <AnimControls clock={clock} />
+      <div className="legend">
+        <span><i className="sw" style={{ background: 'var(--ice)' }} />{t('fig.right')}</span>
+        <span><i className="sw" style={{ background: 'var(--rose)' }} />{t('fig.left')}</span>
+      </div>
+      <p className="small muted">{t('fig.note')}</p>
+    </>
+  );
+}

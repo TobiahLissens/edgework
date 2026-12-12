@@ -10,6 +10,7 @@ import { lowestValue } from './value';
 import { VARIANT_VIDEOS } from '../data/videos';
 import { makeRound } from './games';
 import { en } from '../i18n/en';
+import { groundOffset, jumpTimeline, labelAt, poseAt, sceneAt, spinTimeline, type FigureJump } from './figure';
 import { nl } from '../i18n/nl';
 
 describe('ISU scale of values 2026-27', () => {
@@ -185,6 +186,55 @@ describe('content', () => {
         expect(Math.abs(a - b), `${q.prompt.pair} q${i}`).toBeLessThanOrEqual(Math.max(0.1, Math.max(a, b) * tol) + 1e-9);
         expect(q.answer).toBe(a === b ? '=' : a > b ? q.prompt.pair![0] : q.prompt.pair![1]);
       });
+    }
+  });
+});
+
+describe('side-view figure', () => {
+  const mod360 = (a: number) => ((Math.round(a) % 360) + 360) % 360;
+  const jumps: [FigureJump, number[]][] = [['T', [1, 2, 3, 4]], ['S', [1, 4]], ['Lo', [3]], ['F', [3]], ['Lz', [4, 5]], ['A', [1.5, 3.5, 4.5]], ['Eu', [1]]];
+
+  it('every jump turns exactly its revolutions and lands backward', () => {
+    for (const [j, list] of jumps) {
+      for (const r of list) {
+        const tl = jumpTimeline(j, r);
+        const end = sceneAt(tl, 1);
+        expect(end.revs).toBeCloseTo(r, 2);
+        expect(mod360(end.yaw)).toBe(180);
+        expect(end.air).toBe(false);
+      }
+    }
+  });
+
+  it('a jump leaves the ice, then lands on the landing foot', () => {
+    for (const [j, list] of jumps) {
+      const tl = jumpTimeline(j, list[0]);
+      const airIdx = tl.air.indexOf(1);
+      expect(airIdx).toBeGreaterThan(0);
+      const lastAir = tl.air.lastIndexOf(1);
+      const mid = Math.round((airIdx + lastAir) / 2);
+      expect(tl.y[mid] - tl.y[0]).toBeGreaterThan(0.3);
+      const landFoot = j === 'Eu' ? 'L' : 'R';
+      const t = tl.duration * 0.98;
+      // Settled after landing: the landing blade is on the ice.
+      expect(Math.abs(tl.y[tl.y.length - 1] - groundOffset(poseAt(tl, t), landFoot))).toBeLessThan(0.02);
+    }
+  });
+
+  it('spins end facing backward, and a change of foot moves to the other foot', () => {
+    for (const pos of ['U', 'S', 'C', 'L', 'Co'] as const) {
+      for (const flying of [false, true]) {
+        for (const change of [false, true]) {
+          const tl = spinTimeline(pos, flying, change);
+          expect(mod360(sceneAt(tl, 1).yaw)).toBe(180);
+          const feet = tl.keys.filter((k) => k.label?.key.startsWith('fig.pos.')).map((k) => k.label!.foot);
+          const first = flying ? 'R' : 'L';
+          expect(feet[0]).toBe(first);
+          expect(feet[feet.length - 1]).toBe(change ? (first === 'L' ? 'R' : 'L') : first);
+          expect(sceneAt(tl, 0.99).revs).toBeGreaterThanOrEqual(3);
+          expect(labelAt(tl, tl.duration)?.key).toBe('fig.exit');
+        }
+      }
     }
   });
 });
