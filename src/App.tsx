@@ -16,6 +16,7 @@ import { Games } from './pages/Games';
 import { Quiz } from './pages/Quiz';
 import { Results } from './pages/Results';
 import { Settings } from './pages/Settings';
+import { Codes, ScaleOfValues } from './pages/Reference';
 
 /** Router basename: '/edgework' on the GitHub Pages project site, '' on a custom domain. */
 export const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -40,6 +41,8 @@ function pages(lang: Lang) {
       <Route path="programs/:id/sheet" element={<ProgramSheet />} />
       <Route path="programs/:id/:view?" element={<ProgramEditor />} />
       <Route path="games" element={<Games />} />
+      <Route path="scale-of-values" element={<ScaleOfValues />} />
+      <Route path="codes" element={<Codes />} />
       <Route path="play/:game" element={<Quiz />} />
       <Route path="results" element={<Results />} />
       <Route path="settings" element={<Settings />} />

@@ -2,6 +2,9 @@
 
 export const plannerEn = {
   'nav.programsShort': 'Programs',
+  'nav.sov': 'Scale of Values',
+  'nav.codes': 'Abbreviations',
+  'home.refLinks': 'Look up base values in the {sov}, or what codes mean in the {codes}.',
   'calc.rule.spAxel': 'Solo double or triple Axel',
   'calc.rule.spSolo': 'Solo triple or quad jump',
   'calc.rule.spCombo': 'One combination of two jumps, at least one a triple',
@@ -205,6 +208,9 @@ export const plannerEn = {
 
 export const plannerNl: Record<keyof typeof plannerEn, string> = {
   'nav.programsShort': 'Programma\'s',
+  'nav.sov': 'Scale of Values',
+  'nav.codes': 'Afkortingen',
+  'home.refLinks': 'Zoek basiswaarden op in de {sov}, of wat codes betekenen bij de {codes}.',
   'calc.rule.spAxel': 'Losse dubbele of driedubbele Axel',
   'calc.rule.spSolo': 'Losse driedubbele of viervoudige sprong',
   'calc.rule.spCombo': 'Eén combinatie van twee sprongen, minstens één driedubbel',

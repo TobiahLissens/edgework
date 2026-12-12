@@ -68,6 +68,13 @@ export function Glossary({ cat = 'all' }: { cat?: Category | 'all' }) {
               autoComplete="off"
             />
           </label>
+          <p className="small muted">
+            {t('home.refLinks').split(/(\{sov\}|\{codes\})/).map((part, i) =>
+              part === '{sov}' ? <Link key={i} to={to('/scale-of-values/')}>{t('nav.sov')}</Link>
+                : part === '{codes}' ? <Link key={i} to={to('/codes/')}>{t('nav.codes').toLowerCase()}</Link>
+                : part
+            )}
+          </p>
         </div>
         <FigureEight />
       </section>

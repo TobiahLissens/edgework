@@ -17,6 +17,9 @@ export interface PageMeta {
 }
 
 const BRAND = 'Edgework';
+
+/** Element codes for the abbreviations page's structured data. */
+const CODE_TERMS: { code: string; name: L }[] = ELEMENTS.filter((e) => ['jump', 'spin', 'sequence'].includes(e.category) && /^[A-Z]/.test(e.code)).map((e) => ({ code: e.code, name: e.name }));
 const l = (en: string, nl: string): L => ({ en, nl });
 
 const HOME = {
@@ -65,8 +68,24 @@ const CAT_META: Record<Category, { title: L; description: L }> = {
   }
 };
 
-const PAGES: Record<string, { title: L; description: L; noindex?: boolean }> = {
+const PAGES: Record<string, { title: L; description: L; noindex?: boolean; kind?: 'app' | 'codes' }> = {
+  '/scale-of-values/': {
+    title: l('ISU Scale of Values 2026-27: base values for every jump and spin', 'ISU Scale of Values 2026-27: basiswaarden van elke sprong en pirouette'),
+    description: l(
+      'Base values for every figure skating jump, spin and sequence in singles for 2026-27, single to quad, base level to level 4, with under-rotation, downgrade and edge calls.',
+      'Basiswaarden van elke kunstschaatssprong, pirouette en serie in het enkelrijden voor 2026-27, van enkel tot viervoudig en van basis tot niveau 4, met onderrotatie, downgrade en kantcalls.'
+    )
+  },
+  '/codes/': {
+    title: l('Figure skating abbreviations: ISU element codes explained', 'Afkortingen bij het kunstschaatsen: ISU-elementcodes uitgelegd'),
+    description: l(
+      'What 3Lz+3T, FCCoSp4, StSq3 and calls like q, <, << and e mean on a figure skating protocol: every ISU element code explained.',
+      'Wat 3Lz+3T, FCCoSp4, StSq3 en calls als q, <, << en e betekenen op een kunstschaatsprotocol: elke ISU-elementcode uitgelegd.'
+    ),
+    kind: 'codes'
+  },
   '/programs/': {
+    kind: 'app',
     title: l('My programs: figure skating program planner', 'Mijn programma\'s: kunstschaatsprogramma\'s plannen'),
     description: l(
       'Plan figure skating programs: add elements, set levels and GOE, place them on your music and on the rink, check the rules and watch a run-through.',
@@ -170,7 +189,35 @@ export function pageMeta(pathname: string, site = ''): PageMeta {
     };
   }
   const page = PAGES[path];
-  if (page) return { title: `${tl(page.title)} · ${BRAND}`, description: tl(page.description), path, lang, noindex: page.noindex };
+  if (page) {
+    const name = tl(page.title).split(':')[0];
+    const ld: object[] = page.noindex ? [] : [breadcrumbs([home, { name, item: url(path) }])];
+    if (page.kind === 'app') {
+      ld.push({
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: `${BRAND}: ${name}`,
+        url: url(path),
+        inLanguage: lang,
+        description: tl(page.description),
+        applicationCategory: 'SportsApplication',
+        operatingSystem: 'Any',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }
+      });
+    }
+    if (page.kind === 'codes') {
+      ld.push({
+        '@context': 'https://schema.org',
+        '@type': 'DefinedTermSet',
+        name,
+        url: url(path),
+        inLanguage: lang,
+        hasDefinedTerm: CODE_TERMS.map((c) => ({ '@type': 'DefinedTerm', termCode: c.code, name: tl(c.name) }))
+      });
+    }
+    return { title: `${tl(page.title)} · ${BRAND}`, description: tl(page.description), path, lang, noindex: page.noindex, jsonLd: ld };
+  }
   // Quiz rounds and unknown addresses.
   return { title: BRAND, description: tl(HOME.description), path, lang, noindex: true };
 }

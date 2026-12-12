@@ -89,6 +89,8 @@ const llms = [
   '',
   `- [My programs](${site}/programs/): plan a program on the music and the rink, with the technical score and a rules check.`,
   `- [Games](${site}/games/): quizzes on jumps, ISU codes and element values.`,
+  `- [Scale of Values](${site}/scale-of-values/): base values for every jump, spin and sequence this season, with calls.`,
+  `- [Abbreviations](${site}/codes/): what ISU element codes and calls on a protocol mean.`,
   '',
   '## Optional',
   '',

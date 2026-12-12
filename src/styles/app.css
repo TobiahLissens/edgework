@@ -490,3 +490,13 @@ p{margin:0}
 .rh.start{left:-7px}
 .rh.end{right:-7px}
 .rh::after{content:'';width:6px;height:22px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+
+/* ---------- Reference pages ---------- */
+.ref .hero-title em{color:var(--ice)}
+.ref section{gap:14px}
+.h3{font-size:18px;font-family:Manrope,system-ui,sans-serif}
+.ref-table{min-width:520px}
+.ref-table td,.ref-table th{vertical-align:middle}
+.ref-code{font-family:var(--display);font-style:italic;font-weight:700;color:var(--rose);font-size:13px;margin-right:4px}
+.ref-code.big{font-size:18px;white-space:nowrap;width:120px}
+.ref-table td.num .ref-code{opacity:.75}

@@ -69,6 +69,8 @@ export function Layout() {
               <strong>{t('footer.tools')}</strong>
               <Link to={to('/programs/')}>{t('nav.calculator')}</Link>
               <Link to={to('/games/')}>{t('nav.games')}</Link>
+              <Link to={to('/scale-of-values/')}>{t('nav.sov')}</Link>
+              <Link to={to('/codes/')}>{t('nav.codes')}</Link>
               <Link to={to('/settings/')}>{t('nav.settings')}</Link>
             </nav>
           </div>
