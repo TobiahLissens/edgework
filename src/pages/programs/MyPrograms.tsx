@@ -7,12 +7,34 @@ import {
   addPrograms, backupFile, deleteProgram, download, fileName, lastBackup, markBackup, parseFile, programFile, programLength,
   restorePrograms, saveProgram, uid, usePrograms, type Program
 } from '../../lib/planner';
-import { ICON, Ico, Popover, pickFile, relTime, segName } from './shared';
+import { ICON, Ico, Popover, colourOf, pickFile, relTime, segName } from './shared';
 
 type Filter = 'all' | 'sp' | 'fs' | 'show';
 
 function tes(p: Program): number {
   return totals(p.items.filter((i) => !i.free).map(score), p.segment).tes;
+}
+
+/** Elements a complete program has: short 7, free 12 (7 jump elements, 3 spins, 2 sequences). */
+const FULL: Record<string, number> = { sp: 7, fs: 12 };
+
+/** One block per element in order, height by points; pale blocks for elements still missing. */
+function ValueStrip({ p }: { p: Program }) {
+  const scored = p.items.filter((i) => !i.free).map(score);
+  const tot = totals(scored, p.segment);
+  let k = 0;
+  const pts = p.items.map((it) => (it.free ? null : tot.points[k++]));
+  const max = Math.max(1, ...pts.map((v) => v ?? 0));
+  const missing = p.rules && FULL[p.segment] ? Math.max(0, FULL[p.segment] - scored.length) : 0;
+  if (!p.items.length && !missing) return null;
+  return (
+    <div className="vstrip" aria-hidden="true">
+      {p.items.map((it, i) => (
+        <i key={it.id} className={it.free ? 'move' : ''} style={{ height: it.free ? 10 : Math.max(6, ((pts[i] ?? 0) / max) * 24), ['--k' as string]: colourOf(it) }} />
+      ))}
+      {Array.from({ length: missing }, (_, i) => <i key={'m' + i} className="missing" style={{ height: 10 }} />)}
+    </div>
+  );
 }
 
 export function MyPrograms() {
@@ -87,13 +109,18 @@ export function MyPrograms() {
             <div key={p.id} className="card prog-card">
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
                 <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-                  <span className="prog-kind">{segName(t, p.segment)}{p.segment !== 'show' && ` · ${t(('pl.level.' + p.level) as 'pl.level.senior')} ${t(('pl.cat.' + p.category) as 'pl.cat.women').toLowerCase()}`}</span>
                   <Link className="prog-name" to={to(`/programs/${p.id}/`)}>{p.name}</Link>
+                  <span className="row" style={{ gap: 6 }}>
+                    {p.segment !== 'show' && <span className="tag">{t(('pl.level.' + p.level) as 'pl.level.senior')} · {t(('pl.cat.' + p.category) as 'pl.cat.women')}</span>}
+                    <span className="tag">{segName(t, p.segment)}</span>
+                    {p.rules && FULL[p.segment] && p.items.filter((i) => !i.free).length < FULL[p.segment] && <span className="tag bad">{t('pl.unfinished')}</span>}
+                  </span>
                 </div>
                 <Popover label={t('pl.actions', { name: p.name })} button={<Ico d={ICON.more} />} className="icon-btn">
                   {(close) => (
                     <div className="menu" role="menu">
                       <Link role="menuitem" to={to(`/programs/${p.id}/`)} onClick={close}>{t('pl.open')}</Link>
+                      <button type="button" role="menuitem" onClick={() => { close(); const n = window.prompt(t('pl.rename'), p.name)?.trim(); if (n) saveProgram({ ...p, name: n.slice(0, 80) }); }}>{t('pl.rename')}</button>
                       <button type="button" role="menuitem" onClick={() => { close(); duplicate(p); }}>{t('pl.duplicate')}</button>
                       <button type="button" role="menuitem" onClick={() => { close(); download(programFile(p), fileName(p.name)); }}>{t('pl.share.download')}</button>
                       <Link role="menuitem" to={to(`/programs/${p.id}/sheet/`)} onClick={close}>{t('pl.share.print')}</Link>
@@ -102,13 +129,16 @@ export function MyPrograms() {
                   )}
                 </Popover>
               </div>
+              <ValueStrip p={p} />
               <div className="prog-stats">
                 {p.segment === 'show' ? (
                   <span><b>{clock(programLength(p))}</b> {t('pl.showLength')}</span>
                 ) : (
                   <span><b>{tes(p).toFixed(2)}</b> {t('pl.planned')}</span>
                 )}
-                <span><b>{p.items.length}</b> {t('pl.elements')}</span>
+                <span>{p.rules && FULL[p.segment] && p.items.filter((i) => !i.free).length < FULL[p.segment]
+                  ? t('pl.ofElements', { n: p.items.filter((i) => !i.free).length, m: FULL[p.segment] })
+                  : <><b>{p.items.length}</b> {t('pl.elements')}</>}</span>
               </div>
               <div className="small muted row" style={{ gap: 6 }}>
                 <Ico d={ICON.music} size={14} />
