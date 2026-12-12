@@ -1,0 +1,123 @@
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ELEMENTS, type Category } from '../data/elements';
+import { useT } from '../i18n';
+import { search, suggest } from '../lib/search';
+import { lowestValue } from '../lib/value';
+import { useSettings } from '../lib/settings';
+import { Difficulty, Trace } from '../components/Trace';
+
+const CATS: (Category | 'all')[] = ['all', 'jump', 'spin', 'turn', 'step', 'sequence'];
+
+function FigureEight() {
+  return (
+    <svg viewBox="0 0 440 300" className="hero-fig" role="img" aria-label="Figure eight traced on the ice">
+      <path stroke="var(--ice)" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" d="M220 150 C 160 60, 40 70, 40 150 C 40 230, 160 240, 220 150 C 280 60, 400 70, 400 150 C 400 230, 280 240, 220 150" />
+      <path stroke="var(--ice)" strokeOpacity="0.35" fill="none" strokeWidth="1.5" strokeDasharray="2 7" strokeLinecap="round" d="M220 162 C 166 82, 58 90, 58 150 C 58 212, 166 220, 220 138 C 274 80, 382 90, 382 150 C 382 210, 274 218, 220 162" />
+      <path fill="var(--rose)" d="M330 41 l3.0 8.0 8.0 3.0 -8.0 3.0 -3.0 8.0 -3.0 -8.0 -8.0 -3.0 8.0 -3.0z" />
+      <path fill="var(--ink)" d="M96 233 l1.9 5.1 5.1 1.9 -5.1 1.9 -1.9 5.1 -1.9 -5.1 -5.1 -1.9 5.1 -1.9z" />
+      <circle fill="var(--rose)" cx="400" cy="150" r="5" />
+    </svg>
+  );
+}
+
+export function Glossary() {
+  const { t, tl } = useT();
+  const { settings } = useSettings();
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const cat = (params.get('cat') as Category | null) ?? 'all';
+  const [draft, setDraft] = useState(q);
+
+  const set = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) v ? next.set(k, v) : next.delete(k);
+    setParams(next, { replace: true });
+  };
+
+  const results = useMemo(() => {
+    const inCat = cat === 'all' ? ELEMENTS : ELEMENTS.filter((e) => e.category === cat);
+    return search(q, inCat);
+  }, [q, cat]);
+  const suggestions = results.length === 0 ? suggest(q) : [];
+
+  return (
+    <div className="wrap">
+      <section className="hero">
+        <div className="hero-text">
+          <span className="kicker">{t('home.kicker')}</span>
+          <h1 className="hero-title">
+            {t('home.title1')}<em>{t('home.title2')}</em>{t('home.title3')}
+          </h1>
+          <p className="lede">{t('home.lede')}</p>
+          <label className="search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <span className="sr-only">{t('home.searchLabel')}</span>
+            <input
+              type="search"
+              value={draft}
+              placeholder={t('home.search')}
+              onChange={(e) => { setDraft(e.target.value); set({ q: e.target.value }); }}
+              autoComplete="off"
+            />
+          </label>
+        </div>
+        <FigureEight />
+      </section>
+
+      <section className="page">
+        <div className="filters" role="group" aria-label={t('nav.glossary')}>
+          {CATS.map((c) => (
+            <button key={c} type="button" className="chip" aria-pressed={c === cat} onClick={() => set({ cat: c === 'all' ? '' : c })}>
+              {t(('cat.' + c) as 'cat.all')}
+            </button>
+          ))}
+          <span className="small muted" style={{ marginLeft: 'auto' }} aria-live="polite">{t('home.count', { n: results.length })}</span>
+        </div>
+
+        {results.length === 0 ? (
+          <div className="card empty">
+            <h2 className="h2">{t('home.noResults', { q })}</h2>
+            <p className="muted">{t('home.noResultsHint')}</p>
+            {suggestions.length > 0 && (
+              <p>
+                {t('home.didYouMean')}{' '}
+                {suggestions.map((s, i) => (
+                  <span key={s.id}>{i > 0 && ', '}<Link to={'/element/' + s.id}>{tl(s.name)}</Link></span>
+                ))}
+                ?
+              </p>
+            )}
+            <button type="button" className="btn ghost" onClick={() => { setDraft(''); set({ q: '', cat: '' }); }}>{t('home.clear')}</button>
+          </div>
+        ) : (
+          <div className="grid">
+            {results.map((e) => {
+              const v = lowestValue(e);
+              return (
+                <Link key={e.id} to={'/element/' + e.id} className="card el-card">
+                  <div className="top-row">
+                    <div className="stack" style={{ gap: 4 }}>
+                      <span className="cat">{t(('cat1.' + e.category) as 'cat1.jump')}</span>
+                      {settings.codesFirst ? (
+                        <><span className="name">{e.code}</span><span className="code" style={{ fontSize: 15 }}>{tl(e.name)}</span></>
+                      ) : (
+                        <><span className="name">{tl(e.name)}</span><span className="code">{e.code}</span></>
+                      )}
+                    </div>
+                    <Trace d={e.trace} />
+                  </div>
+                  <p className="sum">{tl(e.summary)}</p>
+                  <div className="meta">
+                    <Difficulty level={e.difficulty} label={t(('diff.' + e.difficulty) as 'diff.1')} />
+                    <span>{v !== undefined ? t('card.from', { bv: v.toFixed(2) }) : t('card.noScore')}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
