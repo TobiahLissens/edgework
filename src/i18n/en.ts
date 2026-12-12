@@ -8,7 +8,7 @@ export const en = {
   'footer.sov': 'Base values and GOE: {source}.',
   'footer.tagline': 'Figure skating elements explained, with ISU values and GOE.',
   'footer.tools': 'Tools',
-  'footer.disclaimer': 'Edgework is an independent learning tool, not an official ISU product.',
+  'footer.disclaimer': 'Edgework is an independent learning tool, not an official ISU product. Information and rules are given in good faith, but may be incomplete or out of date, and Edgework accepts no responsibility for errors. Always check the official ISU rules and communications.',
 
   // glossary
   'home.kicker': "The skater's glossary",
@@ -215,7 +215,7 @@ export const en = {
   'calc.rule.choreo': 'One choreographic sequence',
   'calc.rule.jumps': 'Jump elements: {n} of {max}',
   'calc.rule.bonus': 'Second-half jump bonus not counted',
-  'calc.note': 'Each element’s GOE uses the official table: 10% of its base value per grade. For a combination it uses the harder jump. Requirements vary by level and category; this check follows senior singles.',
+  'calc.note': 'Each element’s GOE uses the official table: 10% of its base value per grade. For a combination it uses the harder jump. Requirements vary by level and category; this check follows senior singles. It is a guide only, not an official ruling.',
   'calc.empty': 'No elements yet. Add one below.',
   'calc.reset': 'Load example',
   'calc.clear': 'Clear',

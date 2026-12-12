@@ -9,7 +9,7 @@ export const nl: Record<keyof typeof en, string> = {
   'footer.sov': 'Basiswaarden en GOE: {source}.',
   'footer.tagline': 'Kunstschaatselementen uitgelegd, met ISU-waarden en GOE.',
   'footer.tools': 'Hulpmiddelen',
-  'footer.disclaimer': 'Edgework is een onafhankelijke leertool, geen officieel ISU-product.',
+  'footer.disclaimer': 'Edgework is een onafhankelijke leertool, geen officieel ISU-product. Informatie en regels worden te goeder trouw gegeven, maar kunnen onvolledig of verouderd zijn, en Edgework aanvaardt geen aansprakelijkheid voor fouten. Raadpleeg altijd de officiële ISU-regels en -communicaties.',
 
   'home.kicker': 'De woordenlijst voor schaatsers',
   'home.title1': 'Elke kant, draai ',
@@ -208,7 +208,7 @@ export const nl: Record<keyof typeof en, string> = {
   'calc.rule.choreo': 'Eén choreografische serie',
   'calc.rule.jumps': 'Sprongelementen: {n} van {max}',
   'calc.rule.bonus': 'Bonus voor sprongen in de tweede helft niet meegeteld',
-  'calc.note': 'De GOE van elk element komt uit de officiële tabel: 10% van de basiswaarde per graad. Bij een combinatie telt de moeilijkste sprong. Eisen verschillen per niveau en categorie; deze controle volgt de senioren.',
+  'calc.note': 'De GOE van elk element komt uit de officiële tabel: 10% van de basiswaarde per graad. Bij een combinatie telt de moeilijkste sprong. Eisen verschillen per niveau en categorie; deze controle volgt de senioren. Het is alleen een hulpmiddel, geen officiële beoordeling.',
   'calc.empty': 'Nog geen elementen. Voeg er hieronder een toe.',
   'calc.reset': 'Voorbeeld laden',
   'calc.clear': 'Wissen',
