@@ -177,6 +177,7 @@ export const en = {
   'fig.prep': 'Wind up',
   'fig.turn': 'Turn',
   'fig.turnNote': 'A simplified figure: the hips and shoulders turn together here, while real skaters twist the shoulders against the hips before the turn and check it after.',
+  'fig.hold': 'Hold',
   'fig.exit': 'Exit',
   'fig.pos.U': 'Upright',
   'fig.pos.S': 'Sit',

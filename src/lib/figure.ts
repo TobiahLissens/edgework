@@ -19,7 +19,8 @@ type Arm = [number, number, number, number];
  * point then rolls the blade forward onto its front or the toe pick. A free
  * foot follows the shin. It is set from the timeline, not written in poses.
  */
-export interface Pose { lean: number; lL: Leg; lR: Leg; aL: Arm; aR: Arm; plant?: [number, number] }
+/** `flip` turns the whole body head over heels about the hips, in degrees, backward positive (a backflip). */
+export interface Pose { lean: number; lL: Leg; lR: Leg; aL: Arm; aR: Arm; plant?: [number, number]; flip?: number }
 
 export type FigureJump = 'T' | 'S' | 'Lo' | 'F' | 'Lz' | 'A' | 'Eu';
 
@@ -31,8 +32,8 @@ interface Key {
   w: number;
   /** Travel speed in body heights per second. */
   v: number;
-  /** Foot on the ice, or null in the air. */
-  g: Foot | null;
+  /** Foot on the ice, both ('B'), or null in the air. */
+  g: Foot | 'B' | null;
   /** Segment whose rotation is stretched so the element ends facing the right way. */
   flex?: boolean;
   /** Start counting revolutions here. */
@@ -112,13 +113,24 @@ export function skeleton(p: Pose): Skeleton {
     const elbow = add(shoulder, mul(up, SEG.upper));
     return { side, shoulder, elbow, hand: add(elbow, mul(fo, SEG.fore)) };
   });
-  return { pelvis: [0, 0, 0], neck, head, nose, legs, arms };
+  const sk: Skeleton = { pelvis: [0, 0, 0], neck, head, nose, legs, arms };
+  return p.flip ? flipped(sk, p.flip) : sk;
+}
+
+function flipped(sk: Skeleton, deg: number): Skeleton {
+  const c = Math.cos(deg * D), s = Math.sin(deg * D);
+  const r = ([x, y, l]: V3): V3 => [x * c - y * s, x * s + y * c, l];
+  return {
+    pelvis: sk.pelvis, neck: r(sk.neck), head: r(sk.head), nose: r(sk.nose),
+    legs: sk.legs.map((g) => ({ side: g.side, hip: r(g.hip), knee: r(g.knee), ankle: r(g.ankle), toe: r(g.toe), heel: r(g.heel), tip: r(g.tip) })),
+    arms: sk.arms.map((a) => ({ side: a.side, shoulder: r(a.shoulder), elbow: r(a.elbow), hand: r(a.hand) }))
+  };
 }
 
 /** Height of the pelvis above the ice when standing on this foot's blade. */
-export function groundOffset(p: Pose, foot: Foot): number {
-  const leg = skeleton(p).legs.find((l) => l.side === foot)!;
-  return -Math.min(leg.heel[1], leg.tip[1], leg.toe[1]);
+export function groundOffset(p: Pose, foot: Foot | 'B'): number {
+  const legs = skeleton(p).legs.filter((l) => foot === 'B' || l.side === foot);
+  return -Math.min(...legs.flatMap((l) => [l.heel[1], l.tip[1], l.toe[1]]));
 }
 
 /** Body frame to world: x across the screen, y up, z toward the viewer. */
@@ -189,13 +201,14 @@ const onFoot = (p: Pose, f: Foot) => (f === 'L' ? p : swap(p));
 const smooth = (u: number) => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
 function lerpPose(a: Pose, b: Pose, u: number): Pose {
   const m = <T extends number[]>(x: T, y: T) => x.map((v, i) => lerp(v, y[i], u)) as T;
-  return { lean: lerp(a.lean, b.lean, u), lL: m(a.lL, b.lL), lR: m(a.lR, b.lR), aL: m(a.aL, b.aL), aR: m(a.aR, b.aR) };
+  const flip = lerp(a.flip ?? 0, b.flip ?? 0, u);
+  return { lean: lerp(a.lean, b.lean, u), lL: m(a.lL, b.lL), lR: m(a.lR, b.lR), aL: m(a.aL, b.aL), aR: m(a.aR, b.aR), ...(flip ? { flip } : {}) };
 }
 
 /** The pose between two keys, with each foot planted as far as it is on the ice. */
 function keyPose(a: Key, b: Key, u: number): Pose {
   const s = smooth(u);
-  const on = (k: Key, f: Foot) => (k.g === f ? 1 : 0);
+  const on = (k: Key, f: Foot) => (k.g === f || k.g === 'B' ? 1 : 0);
   return { ...lerpPose(a.pose, b.pose, s), plant: [lerp(on(a, 'L'), on(b, 'L'), s), lerp(on(a, 'R'), on(b, 'R'), s)] };
 }
 
@@ -458,6 +471,81 @@ export function turnTimeline(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge:
     want = 180;
   }
   return build(keys, dir === 'F' ? 0 : 180, () => want, false);
+}
+
+// ---------- Moves ----------
+
+export type FigureMove = 'ina' | 'eagle' | 'spiral' | 'charlotte' | 'biellmann' | 'hydro' | 'canti' | 'duck' | 'lunge' | 'split' | 'butterfly' | 'backflip';
+
+// Move poses skate on the right foot; 'B' is both feet on the ice.
+const MV_GLIDE = P(14, [-40, 10, 6, 1], [8, 0, 28, 0], [30, 62, 12, 0], [22, 66, 12, 0]);
+const MV_BACK = P(16, [-30, 10, 6, 1], [8, 0, 30, 0], [20, 70, 12, 0], [20, 70, 12, 0]);
+const MV_TWO = P(8, [4, 8, 30, 0], [4, 8, 30, 0], [30, 50, 20, 0], [30, 50, 20, 0]);
+const MV_HOLD: Record<Exclude<FigureMove, 'split' | 'butterfly' | 'backflip'>, { pose: Pose; g: Foot | 'B'; yaw: number }> = {
+  ina: { pose: P(-30, [52, 4, 50, 0.2], [-42, 4, 2, 0], [160, 40, 15, 0], [100, 85, 10, 0]), g: 'B', yaw: 10 },
+  eagle: { pose: P(-12, [0, 34, 0, 0], [0, 34, 0, 0], [10, 100, 5, 0], [10, 100, 5, 0]), g: 'B', yaw: 90 },
+  spiral: { pose: P(62, [-118, 6, 0, 1], [0, 0, 6, 0], [0, 92, 5, 0], [0, 92, 5, 0]), g: 'R', yaw: 0 },
+  charlotte: { pose: P(128, [-162, 4, 0, 1], [4, 0, 8, 0], [-120, 10, 0, 0], [-120, 10, 0, 0]), g: 'R', yaw: 180 },
+  biellmann: { pose: P(-18, [-150, 8, 30, 1], [0, 0, 6, 0], [178, 12, 10, 0], [178, 12, 10, 0]), g: 'R', yaw: 15 },
+  hydro: { pose: P(55, [-70, 55, 5, 1], [80, 0, 125, 0], [55, 30, 0, 0], [10, 100, 10, 0]), g: 'R', yaw: 0 },
+  canti: { pose: P(-72, [62, 22, 95, 0], [62, 22, 95, 0], [0, 90, 0, 0], [0, 90, 0, 0]), g: 'B', yaw: 20 },
+  duck: { pose: P(30, [92, 2, 0, 0.6], [88, 0, 140, 0], [85, 20, 5, 0], [85, 20, 5, 0]), g: 'R', yaw: 0 },
+  lunge: { pose: P(12, [-60, 6, 4, 0], [85, 0, 95, 0], [20, 85, 5, 0], [-10, 80, 5, 0]), g: 'B', yaw: 0 }
+};
+const MV_SPLIT = P(4, [95, 0, 0, 1], [-95, 0, 0, 1], [10, 95, 5, 0], [10, 95, 5, 0]);
+const MV_FLY = P(88, [-20, 0, 20, 1], [-100, 0, 0, 1], [0, 95, 5, 0], [0, 95, 5, 0]);
+const MV_TUCK = P(30, [100, 8, 120, 0.8], [100, 8, 120, 0.8], [80, 20, 60, 30], [80, 20, 60, 30]);
+const MV_CROUCH = P(20, [30, 8, 70, 0], [30, 8, 70, 0], [-30, 30, 20, 0], [-30, 30, 20, 0]);
+
+/** The moment that shows a move best, as a fraction of its timeline. */
+export const MOVE_T: Record<FigureMove, number> = {
+  ina: 0.5, eagle: 0.5, spiral: 0.5, charlotte: 0.5, biellmann: 0.5, hydro: 0.5, canti: 0.5, duck: 0.5, lunge: 0.5,
+  split: 0.45, butterfly: 0.45, backflip: 0.45
+};
+
+/**
+ * A move seen from the side: glide in, hold the position, glide out. Air
+ * moves (split jump, butterfly, backflip) take off from a crouch instead.
+ */
+export function moveTimeline(move: FigureMove): Timeline {
+  const keys: Key[] = [];
+  const at = (yaw: number) => yaw;
+  if (move === 'split' || move === 'butterfly' || move === 'backflip') {
+    const flip = move === 'backflip';
+    const T = flip ? 0.75 : 0.5;
+    const air = move === 'split' ? MV_SPLIT : move === 'butterfly' ? MV_FLY : MV_TUCK;
+    keys.push({ t: 0, pose: MV_BACK, w: 0, v: 1.5, g: 'R', label: { key: 'fig.entry' } });
+    keys.push({ t: 0.8, pose: flip ? MV_TWO : MV_BACK, w: 0, v: 1.4, g: flip ? 'B' : 'R' });
+    keys.push({ t: 1.15, pose: MV_CROUCH, w: 0, v: 1.3, g: flip ? 'B' : 'L', label: { key: 'fig.takeoff' } });
+    const lift = 1.27, land = lift + T;
+    // Split jumps and butterflies make their half turn at the start of the flight, then hold the shape.
+    keys.push({ t: lift, pose: lerpPose(MV_CROUCH, air, 0.4), w: flip ? 0 : 900, v: 1.5, g: null, flex: !flip, label: { key: 'fig.air' } });
+    if (flip) {
+      keys.push({ t: lift + 0.3 * T, pose: { ...air, flip: 110 }, w: 0, v: 1.5, g: null });
+      keys.push({ t: lift + 0.7 * T, pose: { ...air, flip: 250 }, w: 0, v: 1.5, g: null });
+      keys.push({ t: lift + 0.92 * T, pose: { ...MV_BACK, flip: 340 }, w: 0, v: 1.5, g: null });
+    } else {
+      keys.push({ t: lift + 0.3 * T, pose: air, w: 0, v: 1.5, g: null });
+      keys.push({ t: lift + 0.75 * T, pose: air, w: 0, v: 1.5, g: null });
+    }
+    const f = (p: Pose) => (flip ? { ...p, flip: 360 } : p);
+    keys.push({ t: land, pose: f(LAND), w: 0, v: 1.6, g: 'R', label: { key: 'fig.landing' } });
+    keys.push({ t: land + 0.4, pose: f(LAND_SINK), w: 0, v: 1.5, g: 'R' });
+    keys.push({ t: land + 1.05, pose: f(GLIDE), w: 0, v: 1.3, g: 'R' });
+    keys.push({ t: land + 1.6, pose: f(GLIDE), w: 0, v: 1.2, g: 'R' });
+    const tl = build(keys, at(180), (raw) => (flip ? raw : 180), true);
+    return tl;
+  }
+  const h = MV_HOLD[move];
+  // Turn to face the way the move is seen best while gliding in, then hold it.
+  const rate = h.yaw / 0.7;
+  keys.push({ t: 0, pose: MV_GLIDE, w: 0, v: 1.6, g: 'R', label: { key: 'fig.entry' } });
+  keys.push({ t: 0.7, pose: lerpPose(MV_GLIDE, h.pose, 0.35), w: rate, v: 1.5, g: 'R' });
+  keys.push({ t: 1.4, pose: h.pose, w: 0, v: 1.4, g: h.g, label: { key: 'fig.hold' } });
+  keys.push({ t: 3.2, pose: h.pose, w: 0, v: 1.2, g: h.g });
+  keys.push({ t: 3.9, pose: lerpPose(h.pose, MV_GLIDE, 0.7), w: -rate, v: 1.2, g: 'R', label: { key: 'fig.exit' } });
+  keys.push({ t: 4.6, pose: MV_GLIDE, w: 0, v: 1.1, g: 'R' });
+  return build(keys, 0, (raw) => raw, false);
 }
 
 // ---------- Sampling ----------

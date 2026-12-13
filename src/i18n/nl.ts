@@ -172,6 +172,7 @@ export const nl: Record<keyof typeof en, string> = {
   'fig.prep': 'Voorbereiden',
   'fig.turn': 'Draai',
   'fig.turnNote': 'Een vereenvoudigde figuur: heupen en schouders draaien hier samen, terwijl echte schaatsers de schouders vóór de draai tegen de heupen in draaien en hem daarna afremmen.',
+  'fig.hold': 'Vasthouden',
   'fig.exit': 'Uitgang',
   'fig.pos.U': 'Rechtop',
   'fig.pos.S': 'Zit',

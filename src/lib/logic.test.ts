@@ -11,7 +11,7 @@ import { lowestValue } from './value';
 import { VARIANT_VIDEOS } from '../data/videos';
 import { makeRound } from './games';
 import { en } from '../i18n/en';
-import { groundOffset, jumpTimeline, turnSense, turnTimeline, labelAt, poseAt, sceneAt, spinTimeline, type FigureJump } from './figure';
+import { groundOffset, jumpTimeline, moveTimeline, turnSense, turnTimeline, labelAt, poseAt, sceneAt, spinTimeline, type FigureJump } from './figure';
 import { nl } from '../i18n/nl';
 import { allPaths, headHtml, pageMeta } from './seo';
 import { elementPath, localize, splitLang } from './paths';
@@ -194,6 +194,17 @@ describe('content', () => {
 });
 
 describe('side-view figure', () => {
+  it('holds each move on the ice, and lands air moves upright', () => {
+    for (const m of ['ina', 'eagle', 'spiral', 'charlotte', 'biellmann', 'hydro', 'canti', 'duck', 'lunge', 'split', 'butterfly', 'backflip'] as const) {
+      const tl = moveTimeline(m);
+      const air = ['split', 'butterfly', 'backflip'].includes(m);
+      expect(tl.air.some((a) => a === 1), m).toBe(air);
+      const end = sceneAt(tl, 1);
+      expect(end.air, m).toBe(false);
+      expect(((end.pose.flip ?? 0) % 360 + 360) % 360, m).toBe(0);
+      if (air) expect(Math.max(...tl.y) - tl.y[0], m).toBeGreaterThan(0.2);
+    }
+  });
   it('turns one-foot turns the same way as the tracing, and ends facing the right way', () => {
     const feet = ['L', 'R'] as const, dirs = ['F', 'B'] as const, edges = ['O', 'I'] as const;
     for (const kind of ['three', 'bracket', 'rocker', 'counter', 'twizzle', 'loop'] as const)
