@@ -35,6 +35,8 @@ export interface SheetSkater {
   pcs: number;
   deductions: number;
   elements: SheetElement[];
+  /** The PDF page the skater's block starts on, 1-based, when known. */
+  page?: number;
 }
 
 export interface Sheet {
@@ -52,19 +54,19 @@ const NATION = /^[A-Z][A-Z0-9]{1,4}$/;
 const INFO = /^(F|q|<|<<|e|!|\*|x|S|REP|SEQ|COMBO|<<\*|<\*|q\*)$/;
 
 /** Turn a protocol's lines into skaters, or null when it is not a judges' details sheet. */
-export function parseProtocol(lines: Line[]): Sheet | null {
+export function parseProtocol(lines: Line[], pages?: number[]): Sheet | null {
   let title = '';
   const skaters: SheetSkater[] = [];
   let cur: SheetSkater | null = null;
   let sawHeader = false;
-  for (const raw of lines) {
+  for (const [i, raw] of lines.entries()) {
     const l = raw.map((s) => s.trim()).filter(Boolean);
     if (!l.length) continue;
     const text = l.join(' ');
     if (/JUDGES DETAILS PER SKATER/i.test(text)) { sawHeader = true; continue; }
     if (!title && /(SHORT PROGRAM|FREE SKATING|FREE SKATE|FREE PROGRAM|RHYTHM DANCE|FREE DANCE)/i.test(text) && l.length <= 3) { title = text; continue; }
     const s = skaterRow(l);
-    if (s) { cur = s; skaters.push(s); continue; }
+    if (s) { if (pages?.[i]) s.page = pages[i]; cur = s; skaters.push(s); continue; }
     const e = cur ? elementRow(l) : null;
     if (cur && e && e.no === cur.elements.length + 1) cur.elements.push(e);
   }
@@ -180,13 +182,16 @@ export function planRows(s: SheetSkater, o: SimplifyOpts): PlannedRow[] {
   });
 }
 
-/** Read a PDF's text as lines, top to bottom on each page. Loads the PDF reader on first use. */
-export async function readPdfLines(data: ArrayBuffer): Promise<Line[]> {
-  const pdfjs = await import('pdfjs-dist');
-  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const task = pdfjs.getDocument({ data: new Uint8Array(data) });
-  const out: Line[] = [];
+/** A PDF's text as lines, top to bottom on each page, with the page each line is on. */
+export interface PdfText { lines: Line[]; pages: number[] }
+
+/** The part of pdf.js this needs; the browser build and the Node build both have it. */
+type PdfJs = Pick<typeof import('pdfjs-dist'), 'getDocument'>;
+
+/** Read a PDF's text with a given pdf.js build: shared by the app and the library script. */
+export async function pdfText(pdfjs: PdfJs, data: Uint8Array): Promise<PdfText> {
+  const task = pdfjs.getDocument({ data });
+  const out: PdfText = { lines: [], pages: [] };
   try {
     const doc = await task.promise;
     for (let n = 1; n <= doc.numPages; n++) {
@@ -201,10 +206,21 @@ export async function readPdfLines(data: ArrayBuffer): Promise<Line[]> {
         row.items.push({ x, s: it.str });
       }
       rows.sort((a, b) => b.y - a.y);
-      for (const r of rows) out.push(r.items.sort((a, b) => a.x - b.x).map((i) => i.s));
+      for (const r of rows) {
+        out.lines.push(r.items.sort((a, b) => a.x - b.x).map((i) => i.s));
+        out.pages.push(n);
+      }
     }
   } finally {
     void task.destroy();
   }
   return out;
+}
+
+/** Read a PDF in the browser. Loads the PDF reader on first use. */
+export async function readPdfText(data: ArrayBuffer): Promise<PdfText> {
+  const pdfjs = await import('pdfjs-dist');
+  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  return pdfText(pdfjs, new Uint8Array(data));
 }

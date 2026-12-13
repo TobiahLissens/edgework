@@ -536,3 +536,31 @@ p{margin:0}
 .imp-side{padding:20px}
 .imp-toggle{flex-wrap:nowrap;gap:14px;align-items:flex-start;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .imp-fall{background:var(--neg-bg);color:var(--rose)}
+
+/* Competition library */
+.lib-tools .search{max-width:640px}
+.lib-select select{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-size:15px;font-weight:600;max-width:100%}
+.lib-sep{width:1px;height:24px;background:var(--line2);margin:0 4px}
+.lib-chip{min-height:40px;padding:0 14px;font-size:14px}
+.lib-grid{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:24px;align-items:start}
+.lib-grid>*{min-width:0}
+.lib-list{display:flex;flex-direction:column;gap:4px}
+.lib-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px;border-radius:14px;border:1px solid transparent;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.lib-row:hover{background:var(--raised)}
+.lib-row[aria-pressed=true]{border-color:var(--ice);background:color-mix(in srgb,var(--ice) 8%,var(--surface))}
+.lib-row .rk{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.lib-row .nm{font-weight:700;font-size:15px}
+.lib-row .pts{font-variant-numeric:tabular-nums;font-weight:700;font-family:var(--display);font-size:18px}
+.lib-strip{display:flex;gap:3px;flex-wrap:wrap}
+.lib-strip i{width:12px;height:6px;border-radius:3px;opacity:.55}
+.lib-strip i.hit{opacity:1;outline:2px solid var(--ink);outline-offset:1px}
+.lib-detail{padding:22px;position:sticky;top:84px;scroll-margin-top:84px}
+.lib-stats{display:flex;flex-wrap:wrap;gap:22px}
+.lib-stats span{display:flex;flex-direction:column;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lib-stats b{font-family:var(--display);font-size:26px;color:var(--ink);letter-spacing:0;text-transform:none}
+.lib-table{min-width:520px}
+.lib-table th,.lib-table td{padding:8px 10px;vertical-align:middle}
+.lib-table svg{display:block}
+.lib-hit th,.lib-hit td{background:color-mix(in srgb,var(--gold) 14%,var(--surface))}
+@media (max-width:900px){.lib-grid{grid-template-columns:1fr}.lib-detail{position:static}.lib-sep{display:none}}
+.lib-name{font-family:var(--display);font-size:30px;font-weight:700;line-height:1.15;margin:0}

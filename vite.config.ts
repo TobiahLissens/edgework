@@ -45,6 +45,12 @@ export default defineConfig(({ isSsrBuild }) => ({
             options: { cacheName: 'pdf-reader', expiration: { maxEntries: 6 } }
           },
           {
+            // The competition library: new data shows on the next visit, and it works offline once opened.
+            urlPattern: ({ url }) => /\/library\/[\w-]+\.json$/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'library', expiration: { maxEntries: 20 } }
+          },
+          {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'google-fonts' }

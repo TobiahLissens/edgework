@@ -11,6 +11,7 @@ import { ElementPage } from './pages/ElementPage';
 import { MyPrograms } from './pages/programs/MyPrograms';
 import { NewProgram, OpenShared } from './pages/programs/NewProgram';
 import { ImportSheet } from './pages/programs/ImportSheet';
+import { Library } from './pages/programs/Library';
 import { ProgramEditor } from './pages/programs/Editor';
 import { ProgramSheet } from './pages/programs/Sheet';
 import { Games } from './pages/Games';
@@ -39,6 +40,7 @@ function pages(lang: Lang) {
       <Route path="programs" element={<MyPrograms />} />
       <Route path="programs/new" element={<NewProgram />} />
       <Route path="programs/import" element={<ImportSheet />} />
+      <Route path="programs/library" element={<Library />} />
       <Route path="programs/open" element={<OpenShared />} />
       <Route path="programs/:id/sheet" element={<ProgramSheet />} />
       <Route path="programs/:id/:view?" element={<ProgramEditor />} />

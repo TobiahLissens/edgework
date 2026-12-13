@@ -1,0 +1,61 @@
+name: Update library
+
+# Reads Grand Prix "Judges details per skater" PDFs from results.isu.org into
+# public/library/, commits the change and deploys the site.
+# Run it from the Actions tab: Update library → Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'discover: find a season''s new Grand Prix events · add: one event''s results page · refresh: read the library''s events again'
+        type: choice
+        options: [discover, add, refresh]
+        default: discover
+      arg:
+        description: 'discover: a season such as 2025-26 · add: an event address such as https://results.isu.org/results/season2526/gpusa2025/ · refresh: a season, or empty for all'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: library
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Inputs go through the environment, never into the script text.
+      - name: Read score sheets
+        env:
+          CMD: ${{ inputs.command }}
+          ARG: ${{ inputs.arg }}
+        run: |
+          if [ -n "$ARG" ]; then npm run library -- "$CMD" "$ARG"; else npm run library -- "$CMD"; fi
+      - run: npm test
+      - name: Commit and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CMD: ${{ inputs.command }}
+          ARG: ${{ inputs.arg }}
+        run: |
+          git add public/library
+          if git diff --cached --quiet; then
+            echo "The library is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Library: $CMD $ARG"
+          git push
+          # A push made with this workflow's token does not start other workflows, so start the deploy here.
+          gh workflow run deploy.yml --ref "$GITHUB_REF_NAME"

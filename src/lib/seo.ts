@@ -99,6 +99,14 @@ const PAGES: Record<string, { title: L; description: L; noindex?: boolean; kind?
       'Plan kunstschaatsprogramma\'s: voeg elementen toe, kies niveaus en GOE, zet ze op je muziek en op de ijsbaan, controleer de regels en bekijk een doorloop.'
     )
   },
+  '/programs/library/': {
+    kind: 'app',
+    title: l('Grand Prix program library: judges’ scores by skater and element', 'Grand Prix-programmabibliotheek: juryscores per schaatser en element'),
+    description: l(
+      'Every Grand Prix short program and free skate as the judges scored it: search by skater, country or element like 4Lz, see each judge’s GOE and open the official ISU score sheet.',
+      'Elke Grand Prix korte kür en vrije kür zoals de jury hem beoordeelde: zoek op schaatser, land of element zoals 4Lz, zie de GOE van elk jurylid en open het officiële ISU-protocol.'
+    )
+  },
   '/games/': {
     title: l('Figure skating quiz games', 'Kunstschaatsquizzen'),
     description: l(

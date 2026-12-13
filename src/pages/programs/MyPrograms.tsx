@@ -90,6 +90,7 @@ export function MyPrograms() {
           ))}
         </div>
         <div className="row" style={{ gap: 8 }}>
+          <Link className="btn ghost" to={to('/programs/library/')}>{t('lib.short')}</Link>
           <button type="button" className="btn ghost" onClick={openFile}>{t('pl.share.open')}</button>
           <Link className="btn" to={to('/programs/new/')}><Ico d={ICON.plus} /> {t('pl.new')}</Link>
         </div>

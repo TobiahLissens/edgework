@@ -1,33 +1,41 @@
 import { useMemo, useState, type DragEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
 import type { Category, Level, Segment } from '../../lib/program';
 import { score } from '../../lib/program';
 import { blankProgram, newItem, saveProgram } from '../../lib/planner';
-import { DEFAULT_SIMPLIFY, parseProtocol, planRows, readPdfLines, type Sheet, type SimplifyOpts } from '../../lib/protocol';
+import { DEFAULT_SIMPLIFY, parseProtocol, planRows, readPdfText, type Sheet, type SimplifyOpts } from '../../lib/protocol';
 import { Segmented } from '../../components/Segmented';
 import { pickFile, segName } from './shared';
 
-/** "Ilia MALININ" -> "Ilia Malinin": protocols print surnames in capitals. */
-const properName = (n: string) => n.replace(/\p{Lu}{2,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
+import { properName } from '../../lib/library';
 
 type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'error'; msg: string } | { kind: 'ready'; sheet: Sheet; file: string };
+
+/** What the library hands over when you plan from one of its programs. */
+export interface ImportPreload { sheet: Sheet; from: 'library' }
+
+const isPreload = (x: unknown): x is ImportPreload =>
+  !!x && typeof x === 'object' && (x as ImportPreload).from === 'library' && Array.isArray((x as ImportPreload).sheet?.skaters);
 
 export function ImportSheet() {
   const { t, to } = useT();
   const navigate = useNavigate();
-  const [state, setState] = useState<State>({ kind: 'idle' });
+  const pre = useLocation().state;
+  const preload = isPreload(pre) ? pre.sheet : null;
+  const [state, setState] = useState<State>(preload ? { kind: 'ready', sheet: preload, file: preload.title } : { kind: 'idle' });
   const [pick, setPick] = useState(0);
   const [opts, setOpts] = useState<SimplifyOpts>(DEFAULT_SIMPLIFY);
-  const [segment, setSegment] = useState<Segment>('fs');
-  const [level, setLevel] = useState<Level>('senior');
-  const [category, setCategory] = useState<Category>('women');
+  const [segment, setSegment] = useState<Segment>(preload?.segment ?? 'fs');
+  const [level, setLevel] = useState<Level>(preload?.level ?? 'senior');
+  const [category, setCategory] = useState<Category>(preload?.category ?? 'women');
   const [drag, setDrag] = useState(false);
 
   const read = async (f: File) => {
     setState({ kind: 'reading' });
     try {
-      const sheet = parseProtocol(await readPdfLines(await f.arrayBuffer()));
+      const text = await readPdfText(await f.arrayBuffer());
+      const sheet = parseProtocol(text.lines, text.pages);
       if (!sheet?.skaters.length) { setState({ kind: 'error', msg: t('imp.bad') }); return; }
       setPick(0);
       setSegment(sheet.segment ?? 'fs');
@@ -74,7 +82,9 @@ export function ImportSheet() {
 
   return (
     <div className="wrap page">
-      <Link className="back" to={to('/programs/new/')}>‹ {t('pl.newTitle')}</Link>
+      {preload
+        ? <Link className="back" to={to('/programs/library/')}>‹ {t('lib.title')}</Link>
+        : <Link className="back" to={to('/programs/new/')}>‹ {t('pl.newTitle')}</Link>}
       <div className="el-head">
         <h1 className="hero-title" style={{ fontSize: 44 }}>{t('imp.title')}</h1>
         <p className="lede">{t('imp.lede')}</p>
@@ -98,7 +108,7 @@ export function ImportSheet() {
       ) : (
         <>
           <div className="row imp-file">
-            <span><b>{sheet.title || (state.kind === 'ready' ? state.file : '')}</b> <span className="muted">· {t('imp.skaters', { n: sheet.skaters.length })}</span></span>
+            <span><b>{sheet.title || (state.kind === 'ready' ? state.file : '')}</b> {!(preload && sheet === preload) && <span className="muted">· {t('imp.skaters', { n: sheet.skaters.length })}</span>}</span>
             <button type="button" className="btn ghost" onClick={choose}>{t('imp.another')}</button>
           </div>
           <div className="imp-grid">
