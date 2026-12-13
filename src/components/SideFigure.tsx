@@ -59,7 +59,7 @@ function revText(n: number, halves: boolean) {
  * A side view of the skater doing a jump or a spin, with the same controls
  * as the blade animation. `cw` mirrors everything for a clockwise skater.
  */
-export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeline; cw: boolean; resetKey: string; label: string }) {
+export function SideFigure({ timeline, cw, resetKey, label, note }: { timeline: Timeline; cw: boolean; resetKey: string; label: string; note?: string }) {
   const { t } = useT();
   const clock = useAnimClock(timeline.duration, resetKey, 3, 0.5);
   const sc = sceneAt(timeline, clock.time);
@@ -196,7 +196,7 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
         <span><i className="sw" style={{ background: 'var(--ice)' }} />{t('fig.right')}</span>
         <span><i className="sw" style={{ background: 'var(--rose)' }} />{t('fig.left')}</span>
       </div>
-      <p className="small muted">{t('fig.note')}</p>
+      <p className="small muted">{note ?? t('fig.note')}</p>
     </>
   );
 }

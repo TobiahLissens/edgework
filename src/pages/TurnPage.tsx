@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Element } from '../data/elements';
 import { VARIANT_VIDEOS } from '../data/videos';
 import { useT } from '../i18n';
@@ -8,7 +8,9 @@ import { ElementHeader, Related } from '../components/ElementHeader';
 import { Segmented } from '../components/Segmented';
 import { BladeAnimation } from '../components/BladeAnimation';
 import { Videos } from '../components/Video';
-import { LoopTracing } from '../components/LoopTracing';
+import { LoopTracing, type TwizzleRevs } from '../components/LoopTracing';
+import { SideFigure } from '../components/SideFigure';
+import { turnSense, turnTimeline } from '../lib/figure';
 
 export function VariantPickers({ foot, dir, edge, setFoot, setDir, setEdge, footLabel }: {
   foot: Foot; dir: Dir; edge: Edge;
@@ -45,6 +47,9 @@ export function TurnPage({ el }: { el: Element }) {
   const variant = `${tl(el.name)} · ${edgeName(entryCode, lang)}`;
   const video = VARIANT_VIDEOS[`${kind}-${dir}-${edge}`];
   const code = kind === 'three' ? entryCode + '3' : `${entryCode} ${el.code}`;
+  const [revs, setRevs] = useState<TwizzleRevs>('3');
+  const sense = turnSense(kind, foot, dir, edge);
+  const timeline = useMemo(() => turnTimeline(kind, sense.foot, dir, edge, Number(revs)), [kind, sense.foot, dir, edge, revs]);
 
   return (
     <div className="wrap page">
@@ -57,8 +62,17 @@ export function TurnPage({ el }: { el: Element }) {
             {animated ? (
               <BladeAnimation kind={kind} foot={foot} dir={dir} edge={edge} variantLabel={variant} />
             ) : (
-              <LoopTracing kind={kind === 'twizzle' ? 'twizzle' : 'loop'} foot={foot} variantLabel={variant} />
+              <LoopTracing kind={kind === 'twizzle' ? 'twizzle' : 'loop'} foot={foot} variantLabel={variant} revs={revs} setRevs={setRevs} />
             )}
+          </section>
+          <section className="panel">
+            <SideFigure
+              timeline={timeline}
+              cw={sense.cw}
+              resetKey={`${kind}-${entryCode}-${revs}`}
+              label={t('fig.turnLabel', { name: variant })}
+              note={t('fig.turnNote')}
+            />
           </section>
           <div className="fact-grid">
             <div className="fact"><span className="k">{t('turn.entry')}</span><span className="v">{entryCode} · {edgeName(entryCode, lang, false)}</span></div>

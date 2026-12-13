@@ -11,7 +11,7 @@ import { lowestValue } from './value';
 import { VARIANT_VIDEOS } from '../data/videos';
 import { makeRound } from './games';
 import { en } from '../i18n/en';
-import { groundOffset, jumpTimeline, labelAt, poseAt, sceneAt, spinTimeline, type FigureJump } from './figure';
+import { groundOffset, jumpTimeline, turnSense, turnTimeline, labelAt, poseAt, sceneAt, spinTimeline, type FigureJump } from './figure';
 import { nl } from '../i18n/nl';
 import { allPaths, headHtml, pageMeta } from './seo';
 import { elementPath, localize, splitLang } from './paths';
@@ -194,6 +194,29 @@ describe('content', () => {
 });
 
 describe('side-view figure', () => {
+  it('turns one-foot turns the same way as the tracing, and ends facing the right way', () => {
+    const feet = ['L', 'R'] as const, dirs = ['F', 'B'] as const, edges = ['O', 'I'] as const;
+    for (const kind of ['three', 'bracket', 'rocker', 'counter', 'twizzle', 'loop'] as const)
+      for (const foot of feet) for (const dir of dirs) for (const edge of edges) {
+        const name = `${kind} ${foot}${dir}${edge}`;
+        const s = turnSense(kind, foot, dir, edge);
+        const against = kind === 'bracket' || kind === 'counter';
+        expect(s.cw, name).toBe(isClockwise(foot, dir, edge) !== against);
+        const tl = turnTimeline(kind, s.foot, dir, edge, 3);
+        const turned = tl.yaw[tl.yaw.length - 1] - tl.yaw[0];
+        expect(turned, name).toBeCloseTo(kind === 'twizzle' ? 1080 : kind === 'loop' ? 360 : 180, 0);
+        expect([...tl.air].every((a) => a === 0), name).toBe(true);
+        expect(Math.max(...tl.y) - Math.min(...tl.y), name).toBeLessThan(0.2);
+        if (kind === 'three' || kind === 'bracket' || kind === 'rocker' || kind === 'counter') {
+          const x = exitOf(kind, foot, dir, edge);
+          const lab = labelAt(tl, tl.duration);
+          expect(mirrorEdge(lab!.edge!, s.cw), name).toBe(x.foot + x.dir + x.edge);
+          // The half turn itself is quick: most of it happens within 0.35 s.
+          const f = (t: number) => tl.yaw[Math.round((t / tl.duration) * (tl.yaw.length - 1))];
+          expect(f(1.45) - f(1.1), name).toBeGreaterThan(130);
+        }
+      }
+  });
   const mod360 = (a: number) => ((Math.round(a) % 360) + 360) % 360;
   const jumps: [FigureJump, number[]][] = [['T', [1, 2, 3, 4]], ['S', [1, 4]], ['Lo', [3]], ['F', [3]], ['Lz', [4, 5]], ['A', [1.5, 3.5, 4.5]], ['Eu', [1]]];
 

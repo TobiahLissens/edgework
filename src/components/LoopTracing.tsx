@@ -13,9 +13,14 @@ const W = 520, H = 200;
  * loop turn (one small oval loop on the inside of the curve). The left foot
  * mirrors the drawing.
  */
-export function LoopTracing({ kind, foot, variantLabel }: { kind: 'twizzle' | 'loop'; foot: Foot; variantLabel: string }) {
+export type TwizzleRevs = '2' | '3' | '4';
+
+export function LoopTracing({ kind, foot, variantLabel, revs: shared, setRevs: setShared }: {
+  kind: 'twizzle' | 'loop'; foot: Foot; variantLabel: string; revs?: TwizzleRevs; setRevs?: (r: TwizzleRevs) => void;
+}) {
   const { t } = useT();
-  const [revs, setRevs] = useState<'2' | '3' | '4'>('3');
+  const [own, setOwn] = useState<TwizzleRevs>('3');
+  const revs = shared ?? own, setRevs = setShared ?? setOwn;
   const n = Number(revs);
   const clock = useAnimClock(kind === 'twizzle' ? 4 + n * 0.5 : 5, `${kind}-${foot}-${revs}`);
   const g = useMemo(

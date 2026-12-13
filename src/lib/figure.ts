@@ -270,7 +270,8 @@ function build(keys: Key[], yaw0: number, turn: (raw: number) => number, halves:
     if (air[j]) { y[j] = ground[j]; continue; }
     let sum = 0, c = 0;
     for (let m = Math.max(0, j - r); m <= Math.min(n - 1, j + r); m++) if (!air[m]) { sum += ground[m]; c++; }
-    y[j] = sum / c;
+    // Never below the blade on the ice: a quick knee change outruns the smoothing.
+    y[j] = Math.max(sum / c, ground[j]);
   }
   return { keys, duration, yaw, x, y, air, countFrom, halves };
 }
@@ -382,6 +383,81 @@ export function spinTimeline(position: SpinPos, flying: boolean, changeFoot: boo
   keys.push({ t: t + 1.4, pose: GLIDE, w: 0, v: 0.8, g: 'R' });
   // End facing backward (yaw 180 mod 360), turning at least as far as planned.
   return build(keys, 0, (raw) => 180 + Math.ceil((raw - 180) / 360) * 360, false);
+}
+
+// ---------- Turns ----------
+
+export type FigureTurn = 'three' | 'bracket' | 'rocker' | 'counter' | 'twizzle' | 'loop';
+
+// Turn poses skate on the right foot; swap() puts them on the left.
+const TU_ENTRY = P(14, [-42, 10, 6, 1], [8, 0, 30, 0], [30, 62, 12, 0], [22, 66, 12, 0]);
+const TU_PREP = P(18, [-12, 6, 32, 0.9], [12, 0, 44, 0], [58, 34, 14, 10], [-22, 44, 10, 0]);
+const TU_RISE = P(6, [12, 4, 52, 0.8], [2, 0, 16, 0], [34, 30, 34, 30], [34, 30, 34, 30]);
+const TU_CHECK = P(16, [-38, 10, 10, 1], [10, 0, 38, 0], [-18, 46, 10, 0], [56, 36, 14, 10]);
+const TW_SPIN = P(2, [40, 6, 92, 0.8], [0, 0, 10, 0], ARMS_TIGHT, ARMS_TIGHT);
+const LP_COIL = P(26, [22, 4, 82, 0.8], [16, 0, 56, 0], [40, 26, 48, 50], [40, 26, 48, 50]);
+
+/** Turns that go round once the way the skater curves; brackets and counters turn against the curve. */
+const AGAINST: Record<FigureTurn, boolean> = { three: false, rocker: false, bracket: true, counter: true, twizzle: false, loop: false };
+
+/**
+ * Which way a turn rotates. On a counter-clockwise curve (LFO, RFI, RBO, LBI)
+ * three turns, rockers, twizzles and loops rotate counter-clockwise; brackets
+ * and counters turn against the curve. `cw` is true for a clockwise turn,
+ * drawn as the mirror image of the same turn on the other foot.
+ */
+export function turnSense(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge: 'O' | 'I'): { cw: boolean; foot: Foot } {
+  const ccwCurve = (foot === 'L') === (dir === 'F') === (edge === 'O');
+  const cw = ccwCurve === AGAINST[kind];
+  return { cw, foot: cw ? (foot === 'L' ? 'R' : 'L') : foot };
+}
+
+/**
+ * A one-foot turn seen from the side, for a counter-clockwise skater on
+ * `foot` (see turnSense). Entry glide, shoulders wound up against the turn, a
+ * quick rise and half turn on the ice, then a checked exit. Twizzles turn
+ * about 2.8 times a second, travelling; a loop turns once, low and slower.
+ */
+export function turnTimeline(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge: 'O' | 'I', revs = 3): Timeline {
+  const f = (p: Pose) => (foot === 'R' ? p : swap(p));
+  const code = foot + dir + edge;
+  const keys: Key[] = [];
+  keys.push({ t: 0, pose: f(TU_ENTRY), w: 0, v: 1.5, g: foot, label: { key: 'fig.entry', edge: code } });
+  keys.push({ t: 0.8, pose: f(TU_PREP), w: 15, v: 1.4, g: foot, label: { key: 'fig.prep' } });
+  let want: number;
+  let exitCode = code;
+  if (kind === 'twizzle') {
+    const per = 0.36;
+    keys.push({ t: 1.05, pose: lerpPose(f(TU_PREP), f(TW_SPIN), 0.5), w: 400, v: 1.3, g: foot, flex: true, count: true, label: { key: 'fig.turn' } });
+    keys.push({ t: 1.25, pose: f(TW_SPIN), w: 1000, v: 1.2, g: foot, flex: true });
+    const end = 1.25 + revs * per - 0.2;
+    keys.push({ t: end, pose: f(TW_SPIN), w: 1000, v: 1.1, g: foot, flex: true });
+    keys.push({ t: end + 0.2, pose: f(TU_CHECK), w: 60, v: 1.1, g: foot, label: { key: 'fig.exit', edge: code } });
+    keys.push({ t: end + 0.9, pose: f(GLIDE), w: 0, v: 1.1, g: foot });
+    keys.push({ t: end + 1.5, pose: f(GLIDE), w: 0, v: 1, g: foot });
+    want = revs * 360;
+  } else if (kind === 'loop') {
+    keys.push({ t: 1.05, pose: f(LP_COIL), w: 160, v: 1.0, g: foot, flex: true, count: true, label: { key: 'fig.turn' } });
+    keys.push({ t: 1.45, pose: f(LP_COIL), w: 520, v: 0.8, g: foot, flex: true });
+    keys.push({ t: 1.85, pose: lerpPose(f(LP_COIL), f(TU_CHECK), 0.4), w: 260, v: 0.9, g: foot, flex: true });
+    keys.push({ t: 2.05, pose: f(TU_CHECK), w: 30, v: 1.1, g: foot, label: { key: 'fig.exit', edge: code } });
+    keys.push({ t: 2.75, pose: f(GLIDE), w: 0, v: 1.1, g: foot });
+    keys.push({ t: 3.3, pose: f(GLIDE), w: 0, v: 1, g: foot });
+    want = 360;
+  } else {
+    // The half turn takes about a quarter of a second on the ice.
+    keys.push({ t: 1.1, pose: lerpPose(f(TU_PREP), f(TU_RISE), 0.6), w: 90, v: 1.3, g: foot, flex: true, label: { key: 'fig.turn' } });
+    keys.push({ t: 1.24, pose: f(TU_RISE), w: 760, v: 1.2, g: foot, flex: true });
+    keys.push({ t: 1.38, pose: lerpPose(f(TU_RISE), f(TU_CHECK), 0.5), w: 200, v: 1.2, g: foot, flex: true });
+    const xDir = dir === 'F' ? 'B' : 'F';
+    const xEdge = kind === 'three' || kind === 'bracket' ? (edge === 'O' ? 'I' : 'O') : edge;
+    exitCode = foot + xDir + xEdge;
+    keys.push({ t: 1.55, pose: f(TU_CHECK), w: 20, v: 1.2, g: foot, label: { key: 'fig.exit', edge: exitCode } });
+    keys.push({ t: 2.3, pose: f(GLIDE), w: 0, v: 1.1, g: foot });
+    keys.push({ t: 2.9, pose: f(GLIDE), w: 0, v: 1, g: foot });
+    want = 180;
+  }
+  return build(keys, dir === 'F' ? 0 : 180, () => want, false);
 }
 
 // ---------- Sampling ----------
