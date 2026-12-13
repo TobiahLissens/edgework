@@ -61,6 +61,10 @@ export function NewProgram() {
           <b>{t('pl.start.blank')}</b>
           <span className="small muted">{t('pl.start.blankHint')}</span>
         </button>
+        <Link className="card start-card" to={to('/programs/import/')} style={{ textDecoration: 'none' }}>
+          <b>{t('pl.start.sheet')}</b>
+          <span className="small muted">{t('pl.start.sheetHint')}</span>
+        </Link>
         <button type="button" className="card start-card" onClick={open}>
           <b>{t('pl.share.open')}</b>
           <span className="small muted">{t('pl.start.fileHint')}</span>

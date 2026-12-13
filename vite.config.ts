@@ -31,12 +31,19 @@ export default defineConfig(({ isSsrBuild }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The PDF reader is only needed to import a score sheet: fetched on first use, then cached.
+        globIgnores: ['**/assets/pdf-*.js', '**/assets/pdf.worker*'],
         cleanupOutdatedCaches: true,
         // Every address opens the app shell offline, except files meant for crawlers.
         navigateFallbackDenylist: [/\.(xml|txt)$/],
         clientsClaim: true,
         skipWaiting: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /\/assets\/pdf[.-]/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pdf-reader', expiration: { maxEntries: 6 } }
+          },
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
             handler: 'StaleWhileRevalidate',

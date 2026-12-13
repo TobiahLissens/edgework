@@ -516,3 +516,23 @@ p{margin:0}
   .logo-spray{opacity:0}
   .logo-dot{transform:none}
 }
+
+/* New program from a score sheet */
+.mono{font-variant-numeric:tabular-nums}
+.imp-drop{display:flex;flex-direction:column;align-items:center;gap:14px;padding:40px 24px;border:1.5px dashed var(--line2);text-align:center}
+.imp-drop.over{border-color:var(--ice);background:color-mix(in srgb,var(--ice) 6%,var(--surface))}
+.imp-file{justify-content:space-between;gap:12px}
+.imp-grid>*{min-width:0}
+.imp-grid{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr) minmax(260px,320px);gap:24px;align-items:start}
+@media (max-width:1100px){.imp-grid{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}.imp-side{grid-column:1/-1}}
+@media (max-width:720px){.imp-grid{grid-template-columns:1fr}}
+.imp-skaters{display:flex;flex-direction:column;gap:4px;max-height:560px;overflow:auto;padding:2px}
+.imp-skater{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:baseline;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid transparent;background:none;color:var(--ink);text-align:left;font:inherit;font-size:15px;cursor:pointer}
+.imp-skater:hover{background:var(--raised)}
+.imp-skater[aria-checked=true]{border-color:var(--ice);background:color-mix(in srgb,var(--ice) 8%,var(--surface))}
+.imp-skater .rk{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.imp-skater .nm{font-weight:600;min-width:0}
+.imp-skater .pts{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.imp-side{padding:20px}
+.imp-toggle{flex-wrap:nowrap;gap:14px;align-items:flex-start;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.imp-fall{background:var(--neg-bg);color:var(--rose)}
