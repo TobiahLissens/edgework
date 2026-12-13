@@ -54,7 +54,7 @@ export interface Timeline {
 
 const FPS = 120;
 const D = Math.PI / 180;
-export const SEG = { thigh: 0.44, shin: 0.44, foot: 0.17, torso: 0.5, upper: 0.28, fore: 0.26, head: 0.1, hip: 0.09, shoulder: 0.17 };
+export const SEG = { thigh: 0.4, shin: 0.39, foot: 0.17, torso: 0.46, upper: 0.28, fore: 0.26, head: 0.1, hip: 0.09, shoulder: 0.17 };
 
 // ---------- Kinematics ----------
 
@@ -393,14 +393,14 @@ export function sceneAt(tl: Timeline, tNorm: number): Scene {
  * It hangs from the hips and flares out as the skater turns faster.
  */
 export function skirtRings(sc: Scene, n = 14): { waist: V3[]; hem: V3[] } {
-  const flare = (14 + 34 * Math.min(1, sc.spin / 1100)) * D;
-  const len = 0.2;
+  const flare = (20 + 30 * Math.min(1, sc.spin / 1100)) * D;
+  const len = 0.27;
   const waist: V3[] = [], hem: V3[] = [];
   for (let i = 0; i < n; i++) {
     const a = (2 * Math.PI * i) / n;
     const c = Math.cos(a), s = Math.sin(a);
-    waist.push([c * 0.07, 0.07, s * 0.1]);
-    const r = 0.09 + len * Math.sin(flare);
+    waist.push([c * 0.075, 0.06, s * 0.105]);
+    const r = 0.1 + len * Math.sin(flare);
     hem.push([c * r * 0.9, 0.05 - len * Math.cos(flare), s * r]);
   }
   return { waist, hem };
@@ -450,4 +450,29 @@ export function settleFeet(sk: Skeleton, y: number): Skeleton {
     return { ...l, toe: turn(l.toe, a), heel: turn(l.heel, a), tip: turn(l.tip, a) };
   });
   return { ...sk, legs };
+}
+
+/**
+ * The bodice of the dress as rings up the spine, hips to shoulders, in the body
+ * frame: each ring is an ellipse, deep front to back and wide side to side.
+ * Drawing the outline of each pair of neighbours gives a shaped torso with a waist.
+ */
+export function bodiceRings(p: Pose, n = 12): V3[][] {
+  const spine: V3 = [Math.sin(p.lean * D), Math.cos(p.lean * D), 0];
+  const fwd = rotLean([1, 0, 0], p.lean);
+  const rings: [number, number, number][] = [ // height up the spine, depth, width
+    [0.03, 0.075, 0.105],
+    [0.2, 0.058, 0.078],
+    [0.31, 0.078, 0.105],
+    [SEG.torso - 0.02, 0.06, 0.15]
+  ];
+  return rings.map(([h, rx, rz]) => {
+    const c = mul(spine, h * (SEG.torso / 0.46));
+    const out: V3[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * i) / n;
+      out.push(add(add(c, mul(fwd, Math.cos(a) * rx)), [0, 0, Math.sin(a) * rz]));
+    }
+    return out;
+  });
 }

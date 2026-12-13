@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { mirrorEdge } from '../data/elements';
 import { useT } from '../i18n';
-import { bunAt, hull, settleFeet, sceneAt, skeleton, skirtRings, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
+import { bodiceRings, bunAt, hull, settleFeet, sceneAt, skeleton, skirtRings, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
 import { AnimControls, useAnimClock } from './AnimControls';
 
 const S = 74; // pixels per body unit
@@ -9,6 +9,17 @@ const FOOT = 26; // room below the ice line
 const TOP = 44; // room above the highest point for the phase label
 const W = 520;
 const colour = (f: Foot) => (f === 'R' ? 'var(--ice)' : 'var(--rose)');
+/** Arms: a softer ink, so they read apart from the dress. */
+const ARM = 'color-mix(in srgb, var(--ink) 72%, var(--bg))';
+
+/** SVG path of a capsule from a to b, radius ra at a and rb at b (screen pixels). */
+function capsule(a: number[], b: number[], ra: number, rb: number): string {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+  if (len < 0.5) return `M${a[0] - ra} ${a[1]} a${ra} ${ra} 0 1 0 ${2 * ra} 0 a${ra} ${ra} 0 1 0 ${-2 * ra} 0Z`;
+  const nx = -dy / len, ny = dx / len;
+  const f = (v: number) => v.toFixed(1);
+  return `M${f(a[0] + nx * ra)} ${f(a[1] + ny * ra)} L${f(b[0] + nx * rb)} ${f(b[1] + ny * rb)} A${f(rb)} ${f(rb)} 0 0 0 ${f(b[0] - nx * rb)} ${f(b[1] - ny * rb)} L${f(a[0] - nx * ra)} ${f(a[1] - ny * ra)} A${f(ra)} ${f(ra)} 0 0 0 ${f(a[0] + nx * ra)} ${f(a[1] + ny * ra)}Z`;
+}
 const other = (f: Foot): Foot => (f === 'L' ? 'R' : 'L');
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -69,34 +80,37 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
   };
   const shown = (f: Foot) => (cw ? other(f) : f);
   const segs: Seg[] = [];
-  const line = (a: V3, b: V3, w: number, c: string, depth = true) => {
+  const xy = (v: V3): [number, number] => { const q = P(v); return [q[0], q[1]]; };
+  /** A limb as a tapered capsule: radius ra at a, rb at b. */
+  const limb = (a: V3, b: V3, ra: number, rb: number, c: string, depth = true) => {
     const pa = P(a), pb = P(b);
-    segs.push({ a: [pa[0], pa[1]], b: [pb[0], pb[1]], z: (pa[2] + pb[2]) / 2, w, c, depth });
+    segs.push({ a: [pa[0], pa[1]], b: [pb[0], pb[1]], z: (pa[2] + pb[2]) / 2, w: 0, c, depth, poly: capsule(pa, pb, ra, rb) });
+  };
+  const line = (a: V3, b: V3, w: number, c: string, z?: number) => {
+    const pa = P(a), pb = P(b);
+    segs.push({ a: [pa[0], pa[1]], b: [pb[0], pb[1]], z: z ?? (pa[2] + pb[2]) / 2, w, c, depth: true });
+  };
+  const shape = (pts: V3[], c: string, z: number) => {
+    const outline = hull(pts.map(xy));
+    segs.push({ a: [0, 0], b: [0, 0], z, w: 0, c, depth: false, poly: 'M' + outline.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L') + 'Z' });
   };
   for (const l of sk.legs) {
     const c = colour(shown(l.side));
-    line(l.hip, l.knee, 7.5, c);
-    line(l.knee, l.ankle, 6.5, c);
-    line(l.ankle, l.toe, 5, c);
+    limb(l.hip, l.knee, 4.6, 3.4, c);
+    limb(l.knee, l.ankle, 3.3, 2.3, c);
+    limb(l.ankle, l.toe, 3.2, 2.4, c);
     line(l.heel, l.tip, 2.2, 'var(--ink)');
-    // The toe pick: a short tooth at the front of the blade, pointing at the ice.
-    // The foot's direction and its sole's normal, from how skeleton() places toe and tip.
-    const ft = [0, 1, 2].map((i) => (l.toe[i] - l.ankle[i]) / 0.17);
-    const sole = [0, 1, 2].map((i) => (l.tip[i] - l.ankle[i] - ft[i] * 0.25) / 0.08);
-    const tooth = [0, 1, 2].map((i) => l.tip[i] + ft[i] * 0.02 + sole[i] * 0.035) as V3;
-    line(l.tip, tooth, 2.2, 'var(--ink)');
   }
   for (const a of sk.arms) {
-    line(a.shoulder, a.elbow, 4.5, 'var(--ink)');
-    line(a.elbow, a.hand, 4, 'var(--ink)');
+    limb(a.shoulder, a.elbow, 2.6, 2.1, ARM);
+    limb(a.elbow, a.hand, 2, 1.6, ARM);
   }
-  line(sk.legs[0].hip, sk.legs[1].hip, 8, 'var(--ink)', false);
-  line(sk.pelvis, sk.neck, 12, 'var(--ink)', false);
-  line(sk.arms[0].shoulder, sk.arms[1].shoulder, 7, 'var(--ink)', false);
-  // The skirt of the dress: the outline of its waist and hem rings, at the depth of the hips.
-  const rings = skirtRings(sc);
-  const outline = hull([...rings.waist, ...rings.hem].map((v) => { const q = P(v); return [q[0], q[1]] as [number, number]; }));
-  segs.push({ a: [0, 0], b: [0, 0], z: 0, w: 0, c: 'var(--ink)', depth: false, poly: outline.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') });
+  limb(sk.neck, sk.head, 2.6, 2.6, 'var(--ink)', false);
+  // The dress: a bodice with a waist, then the skirt, all at the depth of the body.
+  const rings = bodiceRings(sc.pose);
+  for (let i = 0; i < rings.length - 1; i++) shape([...rings[i], ...rings[i + 1]], 'var(--ink)', 0);
+  const skirt = skirtRings(sc);
+  shape([...skirt.waist, ...skirt.hem], 'var(--ink)', 0);
   segs.sort((p, q) => p.z - q.z);
 
   const head = P(sk.head);
@@ -128,7 +142,7 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
         )}
         <ellipse cx={rootX} cy={GY + 2} rx={24 - 12 * lift} ry={4 - 1.5 * lift} fill="var(--ink)" opacity={0.12 - 0.06 * lift} />
         {segs.map((s, i) => s.poly ? (
-          <polygon key={i} points={s.poly} fill="var(--ink)" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
+          <path key={i} d={s.poly} fill={s.c} opacity={s.depth ? (0.55 + 0.45 * clamp((s.z + 0.12) / 0.24)).toFixed(2) : undefined} />
         ) : (
           <line
             key={i}
@@ -137,9 +151,9 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
             opacity={s.depth ? (0.5 + 0.5 * clamp((s.z + 0.12) / 0.24)).toFixed(2) : undefined}
           />
         ))}
-        {bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.6" fill="var(--ink)" />}
-        <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="7.5" fill="var(--ink)" />
-        {!bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.6" fill="var(--ink)" />}
+        {bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.4" fill="var(--ink)" />}
+        <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="7" fill="var(--ink)" />
+        {!bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.4" fill="var(--ink)" />}
         {facingUs && <circle cx={eye[0].toFixed(1)} cy={eye[1].toFixed(1)} r="1.8" fill="var(--bg)" />}
         <text x="16" y="28" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
         {revs && (
