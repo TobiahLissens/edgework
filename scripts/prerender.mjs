@@ -82,7 +82,7 @@ const llms = [
   ...CATEGORIES.flatMap((c) => [
     `## ${catTitle(c)}`,
     '',
-    ...ELEMENTS.filter((e) => e.category === c).map((e) => `- [${e.name.en} (${e.code})](${site}${elementPath(e)}): ${e.summary.en}`),
+    ...ELEMENTS.filter((e) => e.category === c).map((e) => `- [${e.name.en}${e.code ? ` (${e.code})` : ''}](${site}${elementPath(e)}): ${e.summary.en}`),
     ''
   ]),
   '## Tools',

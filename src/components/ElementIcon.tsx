@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Element } from '../data/elements';
-import { jumpTimeline, sceneAt, spinTimeline, type FigureJump } from '../lib/figure';
+import { jumpTimeline, moveTimeline, MOVE_T, sceneAt, spinTimeline, type FigureJump } from '../lib/figure';
 import { MiniFigure, MINI_GROUND as G, MINI_W, type MiniLayer } from './MiniFigure';
 import { Trace } from './Trace';
 
@@ -32,6 +32,10 @@ export function ElementIcon({ el }: { el: Element }) {
       const sit = sceneAt(spinTimeline('S', false, false), SPIN_T.S);
       return { layers: [{ scene: camel, cx: 22, opacity: 0.3 }, { scene: sit, cx: 44 }] as MiniLayer[], kind: 'spin' as const };
     }
+    if (el.move) {
+      const sc = sceneAt(moveTimeline(el.move.kind), MOVE_T[el.move.kind]);
+      return { layers: [{ scene: sc }] as MiniLayer[], kind: el.move.feet === 'air' ? ('air' as const) : ('move' as const) };
+    }
     return null;
   }, [el]);
 
@@ -47,6 +51,14 @@ export function ElementIcon({ el }: { el: Element }) {
             <ellipse cx="45" cy={G - 33} rx="5" ry="2" fill="none" stroke="var(--cat, var(--ice))" strokeWidth="1.3" opacity="0.7" />
           </>
         }
+      />
+    );
+  if (icon.kind === 'move') return <MiniFigure layers={icon.layers} />;
+  if (icon.kind === 'air')
+    return (
+      <MiniFigure
+        layers={icon.layers}
+        back={<path d={`M8 ${G - 1} C 18 ${G - 46}, 46 ${G - 46}, 56 ${G - 1}`} fill="none" stroke="var(--cat, var(--ice))" strokeWidth="1.4" strokeDasharray="0.5 4" strokeLinecap="round" opacity="0.7" />}
       />
     );
   const cx = icon.layers[icon.layers.length - 1].cx ?? MINI_W / 2;

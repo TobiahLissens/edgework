@@ -7,6 +7,7 @@ import { SpinPage } from './SpinPage';
 import { SequencePage } from './SequencePage';
 import { TurnPage } from './TurnPage';
 import { StepPage } from './StepPage';
+import { MovePage } from './MovePage';
 
 export function ElementPage() {
   const { id = '' } = useParams();
@@ -22,5 +23,6 @@ export function ElementPage() {
   if (el.spin) return <SpinPage key={el.id} el={el} />;
   if (el.sequence) return <SequencePage key={el.id} el={el} />;
   if (el.turn) return <TurnPage key={el.id} el={el} />;
+  if (el.move) return <MovePage key={el.id} el={el} />;
   return <StepPage key={el.id} el={el} />;
 }

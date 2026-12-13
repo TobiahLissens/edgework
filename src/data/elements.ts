@@ -1,8 +1,9 @@
 import type { L } from '../i18n';
 import type { Jump } from '../lib/sov';
 import { LOOP_TURN_ICON, TWIZZLE_ICON } from '../lib/tracings';
+import type { FigureMove } from '../lib/figure';
 
-export type Category = 'jump' | 'spin' | 'turn' | 'step' | 'sequence';
+export type Category = 'jump' | 'spin' | 'turn' | 'step' | 'sequence' | 'move';
 export type TurnKind = 'three' | 'bracket' | 'rocker' | 'counter' | 'twizzle' | 'loop';
 export type StepKind = 'mohawk' | 'choctaw';
 export type SpinPos = 'U' | 'S' | 'C' | 'L' | 'Co';
@@ -26,11 +27,19 @@ export interface JumpInfo {
   entry: L;
 }
 
+/** A move with no ISU code of its own: how many feet, which edges, where it is seen. */
+export interface MoveInfo {
+  kind: FigureMove;
+  feet: 'one' | 'two' | 'air';
+  edges: L;
+  where: L;
+}
+
 export interface Element {
   id: string;
   category: Category;
   name: L;
-  /** Short code shown on cards: an ISU code where one exists. */
+  /** Short code shown on cards: an ISU code where one exists, empty for moves that have none. */
   code: string;
   aka?: L;
   summary: L;
@@ -45,6 +54,7 @@ export interface Element {
   sequence?: { base: 'StSq' | 'ChSq' | 'ChSp'; levels: boolean };
   turn?: { kind: TurnKind };
   step?: { kind: StepKind };
+  move?: MoveInfo;
   videos?: Video[];
   related?: string[];
 }
@@ -450,7 +460,200 @@ export const ELEMENTS: Element[] = [
     trace: 'M4 20 C 16 4, 28 4, 32 16 C 36 28, 48 28, 60 12',
     keywords: ['choreo', 'chsq', 'spiral', 'spread eagle', 'ina bauer', 'hydroblade'],
     sequence: { base: 'ChSq', levels: false },
-    related: ['step-sequence', 'choreo-spin']
+    related: ['step-sequence', 'choreo-spin', 'spiral', 'ina-bauer']
+  },
+  // ---------------- Moves ----------------
+  {
+    id: 'ina-bauer',
+    category: 'move',
+    name: l('Ina Bauer', 'Ina Bauer'),
+    code: '',
+    summary: l('Gliding on two feet on parallel tracks, one foot skating forward and the other backward, often with the back arched.', 'Glijden op twee voeten op evenwijdige sporen, de ene voet vooruit en de andere achteruit, vaak met een holle rug.'),
+    description: l(
+      'Both feet are on the ice on separate, parallel tracks: the front foot skates forward and the back foot skates backward, with the legs wide apart. Many skaters arch the back and open the arms. It is named after the German skater Ina Bauer.',
+      'Beide voeten staan op het ijs op aparte, evenwijdige sporen: de voorste voet schaatst vooruit en de achterste voet achteruit, met de benen ver uit elkaar. Veel schaatsers maken een holle rug en openen de armen. De beweging is genoemd naar de Duitse schaatsster Ina Bauer.'
+    ),
+    difficulty: 2,
+    trace: 'M6 24 C 22 10, 42 10, 58 20 M6 30 C 22 16, 42 16, 58 26',
+    keywords: ['inabauer', 'ina bauer', 'layback ina bauer'],
+    move: { kind: 'ina', feet: 'two', edges: l('Front foot on an inside or outside edge, back foot on the opposite track', 'Voorste voet op een binnen- of buitenkant, achterste voet op het andere spoor'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['spread-eagle', 'lunge', 'choreo-sequence']
+  },
+  {
+    id: 'spread-eagle',
+    category: 'move',
+    name: l('Spread eagle', 'Spread eagle'),
+    code: '',
+    summary: l('Gliding on two feet with the heels toward each other and the toes turned out.', 'Glijden op twee voeten met de hielen naar elkaar toe en de tenen naar buiten.'),
+    description: l(
+      'The skater turns both feet out until the heels face each other and glides sideways on a curve, both blades on the same kind of edge. On outside edges the body leans into the circle; on inside edges it leans out.',
+      'De schaatser draait beide voeten naar buiten tot de hielen naar elkaar wijzen en glijdt zijwaarts over een boog, met beide ijzers op dezelfde soort kant. Op buitenkanten leunt het lichaam de cirkel in, op binnenkanten naar buiten.'
+    ),
+    difficulty: 1,
+    trace: 'M4 22 C 18 12, 28 12, 31 18 M60 22 C 46 12, 36 12, 33 18',
+    keywords: ['eagle', 'spreadeagle'],
+    move: { kind: 'eagle', feet: 'two', edges: l('Both outside or both inside', 'Beide buitenkant of beide binnenkant'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['ina-bauer', 'cantilever', 'choreo-sequence']
+  },
+  {
+    id: 'spiral',
+    category: 'move',
+    name: l('Spiral', 'Spiraal'),
+    code: '',
+    summary: l('Gliding on one blade with the free leg stretched behind, above hip height.', 'Glijden op één ijzer met het vrije been naar achteren gestrekt, boven heuphoogte.'),
+    description: l(
+      'A long glide on one foot with the free leg lifted behind, higher than the hip, and the back arched. Spirals can be skated forward or backward on any edge; holding a steady edge and a high, still free leg is what makes one look good. They used to be a required element for women and are now found in choreographic sequences.',
+      'Een lange glijfase op één voet met het vrije been achter omhoog, hoger dan de heup, en een holle rug. Spiralen kunnen voor- of achteruit op elke kant; een vaste kant en een hoog, stil vrij been maken een mooie spiraal. Vroeger waren ze verplicht voor vrouwen, nu zie je ze in choreografische series.'
+    ),
+    difficulty: 1,
+    trace: 'M4 26 C 20 6, 44 6, 60 22',
+    keywords: ['arabesque', 'spirals', 'spiraal'],
+    move: { kind: 'spiral', feet: 'one', edges: l('Any edge, held steady', 'Elke kant, vast aangehouden'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['charlotte', 'biellmann', 'camel-spin']
+  },
+  {
+    id: 'charlotte',
+    category: 'move',
+    name: l('Charlotte', 'Charlotte'),
+    code: '',
+    summary: l('A spiral with the upper body folded down to the skating leg and the free leg reaching almost straight up.', 'Een spiraal met het bovenlichaam omlaag gevouwen naar het standbeen en het vrije been bijna recht omhoog.'),
+    description: l(
+      'The skater bends forward from the hips until the upper body hangs close to the skating leg, while the free leg rises behind into an almost vertical split. It needs a lot of flexibility and a very steady edge.',
+      'De schaatser buigt vanuit de heupen voorover tot het bovenlichaam dicht bij het standbeen hangt, terwijl het vrije been achter omhoog gaat in een bijna verticale spagaat. Daarvoor zijn veel lenigheid en een heel vaste kant nodig.'
+    ),
+    difficulty: 3,
+    trace: 'M4 26 C 20 6, 44 6, 60 22',
+    keywords: ['charlotte spiral', 'charlottespiraal'],
+    move: { kind: 'charlotte', feet: 'one', edges: l('Any edge, held steady', 'Elke kant, vast aangehouden'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['spiral', 'biellmann']
+  },
+  {
+    id: 'biellmann',
+    category: 'move',
+    name: l('Biellmann position', 'Biellmannpositie'),
+    code: '',
+    summary: l('The free blade pulled up from behind and held over the head, in a spiral or a spin.', 'Het vrije ijzer van achteren omhoog getrokken en boven het hoofd gehouden, in een spiraal of een pirouette.'),
+    description: l(
+      'The skater reaches back over the head, catches the free blade and pulls it up until the foot is above the head, making a teardrop shape. It is best known as the Biellmann spin, a variation of the layback spin, but is also held in spirals. It is named after the Swiss skater Denise Biellmann.',
+      'De schaatser reikt over het hoofd naar achteren, pakt het vrije ijzer en trekt het omhoog tot de voet boven het hoofd is, in de vorm van een traan. Het bekendst is de biellmannpirouette, een variant van de laybackpirouette, maar de positie wordt ook in spiralen gehouden. Ze is genoemd naar de Zwitserse schaatsster Denise Biellmann.'
+    ),
+    difficulty: 3,
+    trace: 'M4 26 C 20 6, 44 6, 60 22',
+    keywords: ['biellmann spin', 'biellmann spiral', 'bielmann'],
+    move: { kind: 'biellmann', feet: 'one', edges: l('Any edge', 'Elke kant'), where: l('Spins, spirals, shows', 'Pirouettes, spiralen, shows') },
+    related: ['layback-spin', 'spiral', 'charlotte']
+  },
+  {
+    id: 'hydroblade',
+    category: 'move',
+    name: l('Hydroblade', 'Hydroblade'),
+    code: '',
+    summary: l('A very deep edge with the body almost flat to the ice, often a hand on the ice.', 'Een heel diepe kant met het lichaam bijna plat boven het ijs, vaak met een hand op het ijs.'),
+    description: l(
+      'The skater sinks very low on a deeply bent skating knee and leans so far into the edge that the body is nearly parallel to the ice, with the free leg stretched out behind. A hand often touches the ice for balance. It is also called hydroblading.',
+      'De schaatser zakt heel diep door de knie van het standbeen en leunt zo ver in de kant dat het lichaam bijna evenwijdig aan het ijs is, met het vrije been naar achteren gestrekt. Vaak raakt een hand het ijs voor evenwicht. Het heet ook hydroblading.'
+    ),
+    difficulty: 3,
+    trace: 'M4 28 C 14 4, 50 4, 60 28',
+    keywords: ['hydroblading', 'hydro'],
+    move: { kind: 'hydro', feet: 'one', edges: l('Deep inside or outside', 'Diepe binnen- of buitenkant'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['spiral', 'cantilever', 'choreo-sequence']
+  },
+  {
+    id: 'cantilever',
+    category: 'move',
+    name: l('Cantilever', 'Cantilever'),
+    code: '',
+    summary: l('Gliding on two feet with the knees bent forward and the body leaning far back, almost level with the ice.', 'Glijden op twee voeten met de knieën naar voren gebogen en het lichaam ver naar achteren, bijna evenwijdig aan het ijs.'),
+    description: l(
+      'Both knees bend forward while the body leans back from the knees until it is almost level with the ice, held up only by the legs. It needs strong legs and core and is mostly seen in shows and exhibitions.',
+      'Beide knieën buigen naar voren terwijl het lichaam vanaf de knieën achterover leunt tot het bijna evenwijdig aan het ijs is, alleen gedragen door de benen. Het vraagt sterke benen en een sterke romp en je ziet het vooral in shows.'
+    ),
+    difficulty: 3,
+    trace: 'M4 22 C 18 12, 28 12, 31 18 M60 22 C 46 12, 36 12, 33 18',
+    keywords: ['canti'],
+    move: { kind: 'canti', feet: 'two', edges: l('Deep edges on both feet', 'Diepe kanten op beide voeten'), where: l('Shows, exhibitions', 'Shows, gala’s') },
+    related: ['spread-eagle', 'ina-bauer', 'hydroblade']
+  },
+  {
+    id: 'shoot-the-duck',
+    category: 'move',
+    name: l('Shoot the duck', 'Shoot the duck'),
+    code: '',
+    summary: l('Sitting low on one bent leg with the other leg straight out in front.', 'Laag zitten op één gebogen been met het andere been recht naar voren.'),
+    description: l(
+      'The skater glides forward and sinks into a full sit on one leg, with the other leg stretched out in front just above the ice. It is the same position as a sit spin, but gliding in a straight line, and is often one of the first moves skaters learn.',
+      'De schaatser glijdt vooruit en zakt helemaal door op één been, met het andere been net boven het ijs naar voren gestrekt. Het is dezelfde houding als bij een zitpirouette, maar dan rechtdoor glijdend, en vaak een van de eerste bewegingen die schaatsers leren.'
+    ),
+    difficulty: 1,
+    trace: 'M4 28 C 14 4, 50 4, 60 28',
+    keywords: ['duck', 'pistol', 'pistool'],
+    move: { kind: 'duck', feet: 'one', edges: l('Flat or shallow edge', 'Vlak of ondiepe kant'), where: l('Learn-to-skate, shows', 'Schaatslessen, shows') },
+    related: ['sit-spin', 'lunge']
+  },
+  {
+    id: 'lunge',
+    category: 'move',
+    name: l('Lunge', 'Lunge'),
+    code: '',
+    summary: l('One knee bent deep, the other leg stretched back with its boot on the ice.', 'Eén knie diep gebogen, het andere been naar achteren gestrekt met de schoen op het ijs.'),
+    description: l(
+      'The skater glides forward on a deeply bent knee while the other leg stretches back with the top of the boot resting on the ice. It is a simple way to show a long, low edge and often ends a sequence.',
+      'De schaatser glijdt vooruit op een diep gebogen knie terwijl het andere been naar achteren gestrekt is, met de bovenkant van de schoen op het ijs. Het is een eenvoudige manier om een lange, lage kant te laten zien en sluit vaak een serie af.'
+    ),
+    difficulty: 1,
+    trace: 'M6 24 C 22 10, 42 10, 58 20 M6 30 C 22 16, 42 16, 58 26',
+    keywords: ['lunges', 'uitval'],
+    move: { kind: 'lunge', feet: 'two', edges: l('Skating foot on an outside edge or flat', 'Schaatsvoet op een buitenkant of vlak'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['ina-bauer', 'shoot-the-duck']
+  },
+  {
+    id: 'split-jump',
+    category: 'move',
+    name: l('Split jump', 'Spagaatsprong'),
+    code: '',
+    summary: l('A half-revolution jump that opens into the splits at the top.', 'Een sprong van een halve omwenteling die bovenin opent tot een spagaat.'),
+    description: l(
+      'The skater takes off backward, turns half a revolution and opens the legs into a front split at the top of the jump, then lands forward. A stag jump is a variation with the front knee bent. It is not one of the listed jumps and has no value of its own.',
+      'De schaatser zet achterwaarts af, draait een halve omwenteling en opent de benen bovenin de sprong tot een spagaat, en landt dan vooruit. Een stag jump is een variant met de voorste knie gebogen. Het is geen van de vaste sprongen en heeft geen eigen waarde.'
+    ),
+    difficulty: 2,
+    trace: 'M4 26 C 12 22, 18 20, 22 19 M44 19 C 48 20, 54 22, 60 26',
+    keywords: ['split', 'stag jump', 'spagaat'],
+    move: { kind: 'split', feet: 'air', edges: l('Takes off backward, lands forward', 'Achterwaartse afzet, voorwaartse landing'), where: l('Choreographic sequences, shows', 'Choreografische series, shows') },
+    related: ['butterfly', 'euler']
+  },
+  {
+    id: 'butterfly',
+    category: 'move',
+    name: l('Butterfly', 'Butterfly'),
+    code: '',
+    summary: l('A jump with the body level in the air and the legs scissoring, often the way into a spin.', 'Een sprong met het lichaam horizontaal in de lucht en de benen in een schaarbeweging, vaak als ingang van een pirouette.'),
+    description: l(
+      'From a low, bent position the skater swings one leg up and around, lifting the body level with the ice while the legs scissor past each other, and lands on the other foot. A butterfly is often used to enter a flying camel or flying sit spin.',
+      'Vanuit een lage, gebogen houding zwaait de schaatser één been omhoog en rond, tilt het lichaam horizontaal boven het ijs terwijl de benen langs elkaar scharen, en landt op de andere voet. Een butterfly wordt vaak gebruikt als ingang van een gesprongen camel- of zitpirouette.'
+    ),
+    difficulty: 2,
+    trace: 'M4 26 C 12 22, 18 20, 22 19 M44 19 C 48 20, 54 22, 60 26',
+    keywords: ['butterfly kick', 'butterfly jump'],
+    move: { kind: 'butterfly', feet: 'air', edges: l('Off one foot, lands on the other', 'Afzet op de ene voet, landing op de andere'), where: l('Spin entries, shows', 'Ingangen van pirouettes, shows') },
+    related: ['split-jump', 'camel-spin', 'sit-spin']
+  },
+  {
+    id: 'backflip',
+    category: 'move',
+    name: l('Backflip', 'Achterwaartse salto'),
+    code: '',
+    summary: l('A backward somersault landed on one blade.', 'Een achterwaartse salto, geland op één ijzer.'),
+    description: l(
+      'The skater jumps up and turns head over heels backward, landing on one foot. For years it was an illegal element in competition; since 2024–25 the ISU no longer counts it as one, but it earns no points of its own. It is mostly seen in shows.',
+      'De schaatser springt op en maakt een achterwaartse salto, met de landing op één voet. Jarenlang was het een verboden element in wedstrijden; sinds 2024–25 telt de ISU het niet meer als verboden, maar het levert zelf geen punten op. Je ziet het vooral in shows.'
+    ),
+    difficulty: 3,
+    trace: 'M20 26 C 14 8, 30 2, 36 10 C 42 18, 36 26, 44 26',
+    keywords: ['back flip', 'salto', 'somersault'],
+    move: { kind: 'backflip', feet: 'air', edges: l('Off two feet or one, lands backward on one foot', 'Afzet op twee voeten of één, achterwaartse landing op één voet'), where: l('Shows, exhibitions', 'Shows, gala’s') },
+    related: ['split-jump', 'butterfly']
   }
 ];
 

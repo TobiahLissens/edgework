@@ -15,7 +15,7 @@ export function ElementHeader({ el, code, kicker }: { el: Element; code?: string
         <span className="kicker">{kicker ?? t(('cat1.' + el.category) as 'cat1.jump')}{el.aka ? ' · ' + tl(el.aka) : ''}</span>
         <div className="el-title">
           <h1>{tl(el.name)}</h1>
-          <span className="code">{code ?? el.code}</span>
+          {(code ?? el.code) && <span className="code">{code ?? el.code}</span>}
         </div>
         <p className="el-desc">{tl(el.description)}</p>
       </div>

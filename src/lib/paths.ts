@@ -7,7 +7,8 @@ export const CAT_SLUG: Record<Category, string> = {
   spin: 'spins',
   turn: 'turns',
   step: 'steps',
-  sequence: 'sequences'
+  sequence: 'sequences',
+  move: 'moves'
 };
 export const CATEGORIES = Object.keys(CAT_SLUG) as Category[];
 

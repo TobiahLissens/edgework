@@ -65,6 +65,13 @@ const CAT_META: Record<Category, { title: L; description: L }> = {
       'Step sequences, choreographic sequences and spirals, with level features and ISU base values.',
       'Stappenseries, choreografische series en spiralen, met niveaukenmerken en ISU-basiswaarden.'
     )
+  },
+  move: {
+    title: l('Figure skating moves: spirals, Ina Bauers and more', 'Kunstschaatsbewegingen: spiralen, Ina Bauers en meer'),
+    description: l(
+      'Spirals, Ina Bauers, spread eagles, hydroblades, split jumps, butterflies and backflips: moves with no ISU code of their own, animated from the side.',
+      'Spiralen, Ina Bauers, spread eagles, hydroblades, spagaatsprongen, butterflies en salto\'s: bewegingen zonder eigen ISU-code, van opzij geanimeerd.'
+    )
   }
 };
 
@@ -146,7 +153,7 @@ export function pageMeta(pathname: string, site = ''): PageMeta {
           name: tl(l('Figure skating glossary', 'Kunstschaatswoordenlijst')),
           url: url('/'),
           inLanguage: lang,
-          hasDefinedTerm: ELEMENTS.map((e) => ({ '@type': 'DefinedTerm', name: tl(e.name), termCode: e.code, url: url(elementPath(e)) }))
+          hasDefinedTerm: ELEMENTS.map((e) => ({ '@type': 'DefinedTerm', name: tl(e.name), ...(e.code ? { termCode: e.code } : {}), url: url(elementPath(e)) }))
         }
       ]
     };
@@ -158,7 +165,7 @@ export function pageMeta(pathname: string, site = ''): PageMeta {
     const name = tl(el.name);
     const desc = tl(el.summary) + ' ' + tl(el.description);
     return {
-      title: `${name} (${el.code}): ${lang === 'nl' ? 'kunstschaats' + kind : 'figure skating ' + kind} · ${BRAND}`,
+      title: `${name}${el.code ? ` (${el.code})` : ''}: ${lang === 'nl' ? 'kunstschaats' + kind : 'figure skating ' + kind} · ${BRAND}`,
       description: clip(desc, 158),
       path,
       lang,
@@ -167,7 +174,7 @@ export function pageMeta(pathname: string, site = ''): PageMeta {
           '@context': 'https://schema.org',
           '@type': 'DefinedTerm',
           name,
-          termCode: el.code,
+          ...(el.code ? { termCode: el.code } : {}),
           ...(el.aka ? { alternateName: tl(el.aka) } : {}),
           description: desc,
           url: url(path),

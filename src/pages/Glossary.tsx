@@ -10,7 +10,7 @@ import { useSettings } from '../lib/settings';
 import { Difficulty } from '../components/Trace';
 import { ElementIcon } from '../components/ElementIcon';
 
-const CATS: (Category | 'all')[] = ['all', 'jump', 'spin', 'turn', 'step', 'sequence'];
+const CATS: (Category | 'all')[] = ['all', 'jump', 'spin', 'turn', 'step', 'sequence', 'move'];
 
 function FigureEight() {
   return (
@@ -131,7 +131,8 @@ export const CAT_COLOR: Record<Category, string> = {
   spin: 'var(--lilac)',
   turn: 'var(--rose)',
   step: 'var(--gold)',
-  sequence: 'var(--teal)'
+  sequence: 'var(--teal)',
+  move: 'color-mix(in srgb, var(--rose) 60%, var(--gold))'
 };
 
 function ElementCard({ e }: { e: Element }) {
@@ -144,9 +145,9 @@ function ElementCard({ e }: { e: Element }) {
         <div className="stack" style={{ gap: 4 }}>
           <span className="cat">{t(('cat1.' + e.category) as 'cat1.jump')}</span>
           {settings.codesFirst ? (
-            <><span className="name">{e.code}</span><span className="code" style={{ fontSize: 15 }}>{tl(e.name)}</span></>
+            <><span className="name">{e.code || tl(e.name)}</span>{e.code && <span className="code" style={{ fontSize: 15 }}>{tl(e.name)}</span>}</>
           ) : (
-            <><span className="name">{tl(e.name)}</span><span className="code">{e.code}</span></>
+            <><span className="name">{tl(e.name)}</span>{e.code && <span className="code">{e.code}</span>}</>
           )}
         </div>
         <ElementIcon el={e} />
