@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { mirrorEdge } from '../data/elements';
 import { useT } from '../i18n';
-import { sceneAt, skeleton, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
+import { bunAt, hull, settleFeet, sceneAt, skeleton, skirtRings, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
 import { AnimControls, useAnimClock } from './AnimControls';
 
 const S = 74; // pixels per body unit
@@ -12,7 +12,7 @@ const colour = (f: Foot) => (f === 'R' ? 'var(--ice)' : 'var(--rose)');
 const other = (f: Foot): Foot => (f === 'L' ? 'R' : 'L');
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-interface Seg { a: [number, number]; b: [number, number]; z: number; w: number; c: string; depth: boolean }
+interface Seg { a: [number, number]; b: [number, number]; z: number; w: number; c: string; depth: boolean; poly?: string }
 
 function revText(n: number, halves: boolean) {
   if (!halves) return String(Math.floor(n + 1e-3));
@@ -62,7 +62,7 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
     return { ox, trail, squeeze };
   }, [timeline]);
 
-  const sk = skeleton(sc.pose);
+  const sk = settleFeet(skeleton(sc.pose), sc.y);
   const P = (v: V3): [number, number, number] => {
     const w = toWorld(v, sc.yaw);
     return [ox + sc.x * S * squeeze + w[0] * S, GY - (sc.y + w[1]) * S, cw ? -w[2] : w[2]];
@@ -75,22 +75,34 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
   };
   for (const l of sk.legs) {
     const c = colour(shown(l.side));
-    line(l.hip, l.knee, 9, c);
-    line(l.knee, l.ankle, 8, c);
-    line(l.ankle, l.toe, 7, c);
+    line(l.hip, l.knee, 7.5, c);
+    line(l.knee, l.ankle, 6.5, c);
+    line(l.ankle, l.toe, 5, c);
     line(l.heel, l.tip, 2.2, 'var(--ink)');
+    // The toe pick: a short tooth at the front of the blade, pointing at the ice.
+    // The foot's direction and its sole's normal, from how skeleton() places toe and tip.
+    const ft = [0, 1, 2].map((i) => (l.toe[i] - l.ankle[i]) / 0.17);
+    const sole = [0, 1, 2].map((i) => (l.tip[i] - l.ankle[i] - ft[i] * 0.25) / 0.08);
+    const tooth = [0, 1, 2].map((i) => l.tip[i] + ft[i] * 0.02 + sole[i] * 0.035) as V3;
+    line(l.tip, tooth, 2.2, 'var(--ink)');
   }
   for (const a of sk.arms) {
-    line(a.shoulder, a.elbow, 6, 'var(--ink)');
-    line(a.elbow, a.hand, 5, 'var(--ink)');
+    line(a.shoulder, a.elbow, 4.5, 'var(--ink)');
+    line(a.elbow, a.hand, 4, 'var(--ink)');
   }
-  line(sk.legs[0].hip, sk.legs[1].hip, 11, 'var(--ink)', false);
-  line(sk.pelvis, sk.neck, 15, 'var(--ink)', false);
-  line(sk.arms[0].shoulder, sk.arms[1].shoulder, 9, 'var(--ink)', false);
+  line(sk.legs[0].hip, sk.legs[1].hip, 8, 'var(--ink)', false);
+  line(sk.pelvis, sk.neck, 12, 'var(--ink)', false);
+  line(sk.arms[0].shoulder, sk.arms[1].shoulder, 7, 'var(--ink)', false);
+  // The skirt of the dress: the outline of its waist and hem rings, at the depth of the hips.
+  const rings = skirtRings(sc);
+  const outline = hull([...rings.waist, ...rings.hem].map((v) => { const q = P(v); return [q[0], q[1]] as [number, number]; }));
+  segs.push({ a: [0, 0], b: [0, 0], z: 0, w: 0, c: 'var(--ink)', depth: false, poly: outline.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') });
   segs.sort((p, q) => p.z - q.z);
 
   const head = P(sk.head);
   const nose = P(sk.nose);
+  const bun = P(bunAt(sk));
+  const bunBehind = bun[2] < head[2];
   const facingUs = nose[2] > head[2] + 0.02;
   const eye: [number, number] = [head[0] + (nose[0] - head[0]) * 0.55, head[1] + (nose[1] - head[1]) * 0.55 - 1];
   const rootX = ox + sc.x * S * squeeze;
@@ -115,7 +127,9 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
           ) : null
         )}
         <ellipse cx={rootX} cy={GY + 2} rx={24 - 12 * lift} ry={4 - 1.5 * lift} fill="var(--ink)" opacity={0.12 - 0.06 * lift} />
-        {segs.map((s, i) => (
+        {segs.map((s, i) => s.poly ? (
+          <polygon key={i} points={s.poly} fill="var(--ink)" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
+        ) : (
           <line
             key={i}
             x1={s.a[0].toFixed(1)} y1={s.a[1].toFixed(1)} x2={s.b[0].toFixed(1)} y2={s.b[1].toFixed(1)}
@@ -123,7 +137,9 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
             opacity={s.depth ? (0.5 + 0.5 * clamp((s.z + 0.12) / 0.24)).toFixed(2) : undefined}
           />
         ))}
-        <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="8" fill="var(--ink)" />
+        {bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.6" fill="var(--ink)" />}
+        <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="7.5" fill="var(--ink)" />
+        {!bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.6" fill="var(--ink)" />}
         {facingUs && <circle cx={eye[0].toFixed(1)} cy={eye[1].toFixed(1)} r="1.8" fill="var(--bg)" />}
         <text x="16" y="28" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
         {revs && (

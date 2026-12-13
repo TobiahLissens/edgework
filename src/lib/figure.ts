@@ -13,7 +13,13 @@ export type Foot = 'L' | 'R';
 type Leg = [number, number, number, number];
 /** Arm: shoulder pitch (forward from down, torso frame), abduction, elbow bend, wrap across the chest. */
 type Arm = [number, number, number, number];
-export interface Pose { lean: number; lL: Leg; lR: Leg; aL: Arm; aR: Arm }
+/**
+ * `plant` (left, right; 0..1) is how far each foot is on the ice. A planted
+ * foot keeps its blade level with the ice whatever the knee does, and its toe
+ * point then rolls the blade forward onto its front or the toe pick. A free
+ * foot follows the shin. It is set from the timeline, not written in poses.
+ */
+export interface Pose { lean: number; lL: Leg; lR: Leg; aL: Arm; aR: Arm; plant?: [number, number] }
 
 export type FigureJump = 'T' | 'S' | 'Lo' | 'F' | 'Lz' | 'A' | 'Eu';
 
@@ -53,6 +59,7 @@ export const SEG = { thigh: 0.44, shin: 0.44, foot: 0.17, torso: 0.5, upper: 0.2
 // ---------- Kinematics ----------
 
 export type V3 = [number, number, number]; // forward, up, left (body frame)
+function lerp(a: number, b: number, u: number) { return a + (b - a) * u; }
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const sag = (deg: number): [number, number] => [Math.sin(deg * D), -Math.cos(deg * D)];
@@ -84,7 +91,9 @@ export function skeleton(p: Pose): Skeleton {
     const s = side === 'L' ? 1 : -1;
     const [pt, o, k, point] = side === 'L' ? p.lL : p.lR;
     const hip: V3 = [0, 0, SEG.hip * s];
-    const fa = pt - k + 90 - 70 * point;
+    const plant = p.plant ? p.plant[side === 'L' ? 0 : 1] : 0;
+    // Free: the foot follows the shin. Planted: the blade lies on the ice, rolled forward by the toe point.
+    const fa = lerp(pt - k + 90 - 70 * point, 90 - 70 * point, plant);
     const th = abduct(sag(pt), o, s), sh = abduct(sag(pt - k), o, s);
     const ft = abduct(sag(fa), o, s), sole = abduct(sag(fa - 90), o, s);
     const knee = add(hip, mul(th, SEG.thigh));
@@ -142,23 +151,23 @@ const TOE_VAULT = P(4, [-6, 0, 0, 1], [10, -6, 30, 0.8], [60, 20, 45, 60], [60, 
 
 const SAL_E1 = P(20, [10, 0, 40, 0], [-32, 18, 0, 0.9], [50, 45, 10, 0], [55, 50, 10, 0]);
 const SAL_E2 = P(26, [18, 0, 62, 0], [8, 48, 12, 0.8], [20, 35, 10, 0], [20, 35, 10, 0]);
-const SAL_UP = P(2, [0, 0, 6, 0.8], [48, 14, 25, 0.8], [80, 20, 35, 40], [80, 20, 35, 40]);
+const SAL_UP = P(2, [0, 0, 6, 0.45], [48, 14, 25, 0.8], [80, 20, 35, 40], [80, 20, 35, 40]);
 
 const LOOP_E1 = P(15, [30, -12, 36, 0.6], [20, 0, 52, 0], [58, 32, 10, 0], [20, 45, 10, 0]);
 const LOOP_E2 = P(18, [36, -12, 44, 0.6], [30, 0, 72, 0], [45, 22, 40, 30], [45, 22, 40, 30]);
-const LOOP_UP = P(2, [20, -14, 32, 0.8], [0, 0, 2, 0.8], ARMS_TIGHT, ARMS_TIGHT);
+const LOOP_UP = P(2, [20, -14, 32, 0.8], [0, 0, 2, 0.45], ARMS_TIGHT, ARMS_TIGHT);
 
 const AXEL_E1 = P(14, [10, 0, 36, 0], [-36, 10, 0, 0.9], [-22, 32, 10, 0], [32, 32, 10, 0]);
 const AXEL_E2 = P(20, [16, 0, 52, 0], [-16, 6, 22, 0.8], [-32, 30, 10, 0], [-32, 30, 10, 0]);
-const AXEL_UP = P(-4, [-6, 0, 6, 0.9], [72, 6, 72, 0.8], [100, 18, 22, 0], [100, 18, 22, 0]);
+const AXEL_UP = P(-4, [-6, 0, 6, 0.45], [72, 6, 72, 0.8], [100, 18, 22, 0], [100, 18, 22, 0]);
 
 const EU_E1 = P(18, [-22, 12, 0, 0.9], [16, 0, 46, 0], [40, 55, 10, 0], [40, 55, 10, 0]);
-const EU_UP = P(2, [30, 0, 30, 0.8], [0, 0, 2, 0.8], [70, 20, 40, 50], [70, 20, 40, 50]);
+const EU_UP = P(2, [30, 0, 30, 0.8], [0, 0, 2, 0.45], [70, 20, 40, 50], [70, 20, 40, 50]);
 
 // Spins, on the left foot (forward spin).
 const SP_ENTRY = P(12, [8, 0, 35, 0], [-36, 15, 0, 1], [-12, 40, 10, 0], [50, 40, 10, 0]);
 const SP_WIND = P(18, [15, 0, 56, 0], [-18, 30, 15, 0.9], [30, 70, 10, 0], [30, 70, 10, 0]);
-const SP_FLY = P(-4, [-6, 0, 6, 0.9], [70, 10, 70, 0.8], [100, 18, 22, 0], [100, 18, 22, 0]);
+const SP_FLY = P(-4, [-6, 0, 6, 0.45], [70, 10, 70, 0.8], [100, 18, 22, 0], [100, 18, 22, 0]);
 const SP_STEP_R = P(10, [-16, 20, 10, 0.8], [5, 0, 36, 0], ARMS_OUT, ARMS_OUT);
 const POS: Record<Exclude<SpinPos, 'Co'>, { open?: Pose; pose: Pose; w: number }> = {
   U: {
@@ -175,10 +184,16 @@ const onFoot = (p: Pose, f: Foot) => (f === 'L' ? p : swap(p));
 // ---------- Timelines ----------
 
 const smooth = (u: number) => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
-const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 function lerpPose(a: Pose, b: Pose, u: number): Pose {
   const m = <T extends number[]>(x: T, y: T) => x.map((v, i) => lerp(v, y[i], u)) as T;
   return { lean: lerp(a.lean, b.lean, u), lL: m(a.lL, b.lL), lR: m(a.lR, b.lR), aL: m(a.aL, b.aL), aR: m(a.aR, b.aR) };
+}
+
+/** The pose between two keys, with each foot planted as far as it is on the ice. */
+function keyPose(a: Key, b: Key, u: number): Pose {
+  const s = smooth(u);
+  const on = (k: Key, f: Foot) => (k.g === f ? 1 : 0);
+  return { ...lerpPose(a.pose, b.pose, s), plant: [lerp(on(a, 'L'), on(b, 'L'), s), lerp(on(a, 'R'), on(b, 'R'), s)] };
 }
 
 function segmentAt(keys: Key[], t: number) {
@@ -191,7 +206,7 @@ function segmentAt(keys: Key[], t: number) {
 
 export function poseAt(tl: Timeline, t: number): Pose {
   const { a, b, u } = segmentAt(tl.keys, t);
-  return lerpPose(a.pose, b.pose, smooth(u));
+  return keyPose(a, b, u);
 }
 
 export function labelAt(tl: Timeline, t: number): Label | undefined {
@@ -219,7 +234,7 @@ function build(keys: Key[], yaw0: number, turn: (raw: number) => number, halves:
     flex[j] = a.flex ? 1 : 0;
     air[j] = a.g === null && u < 1 ? 1 : 0;
     x[j] = j === 0 ? 0 : x[j - 1] + lerp(a.v, b.v, u) * dt;
-    const pose = lerpPose(a.pose, b.pose, smooth(u));
+    const pose = keyPose(a, b, u);
     ground[j] = air[j] ? NaN : groundOffset(pose, (u >= 1 ? b.g : a.g) ?? 'R');
   }
   for (const k of keys) if (k.count) countFrom = k.t;
@@ -355,7 +370,8 @@ export function spinTimeline(position: SpinPos, flying: boolean, changeFoot: boo
 
 // ---------- Sampling ----------
 
-export interface Scene { pose: Pose; yaw: number; x: number; y: number; air: boolean; revs: number; label?: Label }
+/** `spin` is the rotation rate in degrees per second. */
+export interface Scene { pose: Pose; yaw: number; x: number; y: number; air: boolean; revs: number; spin: number; label?: Label }
 
 export function sceneAt(tl: Timeline, tNorm: number): Scene {
   const t = Math.min(1, Math.max(0, tNorm)) * tl.duration;
@@ -366,5 +382,72 @@ export function sceneAt(tl: Timeline, tNorm: number): Scene {
   const yaw = at(tl.yaw);
   const c = Math.round((tl.countFrom / tl.duration) * (tl.yaw.length - 1));
   const revs = t < tl.countFrom ? 0 : Math.max(0, (yaw - tl.yaw[0] - (tl.halves ? 0 : tl.yaw[c] - tl.yaw[0])) / 360);
-  return { pose: poseAt(tl, t), yaw, x: at(tl.x), y: at(tl.y), air: tl.air[j] === 1, revs, label: labelAt(tl, t) };
+  const spin = Math.abs(tl.yaw[j + 1] - tl.yaw[j]) / (tl.duration / (tl.yaw.length - 1));
+  return { pose: poseAt(tl, t), yaw, x: at(tl.x), y: at(tl.y), air: tl.air[j] === 1, revs, spin, label: labelAt(tl, t) };
+}
+
+// ---------- Dress and hair ----------
+
+/**
+ * The skirt of a skating dress as two rings, waist and hem, in the body frame.
+ * It hangs from the hips and flares out as the skater turns faster.
+ */
+export function skirtRings(sc: Scene, n = 14): { waist: V3[]; hem: V3[] } {
+  const flare = (14 + 34 * Math.min(1, sc.spin / 1100)) * D;
+  const len = 0.2;
+  const waist: V3[] = [], hem: V3[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * i) / n;
+    const c = Math.cos(a), s = Math.sin(a);
+    waist.push([c * 0.07, 0.07, s * 0.1]);
+    const r = 0.09 + len * Math.sin(flare);
+    hem.push([c * r * 0.9, 0.05 - len * Math.cos(flare), s * r]);
+  }
+  return { waist, hem };
+}
+
+/** Where the bun sits: behind the head and a little up, in the body frame. */
+export function bunAt(sk: Skeleton): V3 {
+  const back: V3 = [sk.head[0] - sk.nose[0], sk.head[1] - sk.nose[1], sk.head[2] - sk.nose[2]];
+  return add(add(sk.head, mul(back, 0.95)), [0, 0.035, 0]);
+}
+
+/** Convex hull of 2D points (monotone chain), for drawing the skirt's outline. */
+export function hull(pts: [number, number][]): [number, number][] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], up: [number, number][] = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+/**
+ * A foot that would go through the ice is turned at the ankle until it only
+ * touches it, the way a toe pick meets the ice. `y` is the pelvis height.
+ */
+export function settleFeet(sk: Skeleton, y: number): Skeleton {
+  const legs = sk.legs.map((l) => {
+    const pts = [l.toe, l.heel, l.tip];
+    const low = (q: V3[]) => Math.min(...q.map((v) => y + v[1]));
+    if (low(pts) >= -1e-3 || y + l.ankle[1] <= 0.02) return l;
+    const f: V3 = [l.toe[0] - l.ankle[0], 0, l.toe[2] - l.ankle[2]];
+    const fl = Math.hypot(f[0], f[2]) || 1;
+    const axis: V3 = [-f[2] / fl, 0, f[0] / fl]; // horizontal, across the foot
+    const turn = (v: V3, a: number): V3 => {
+      const d: V3 = [v[0] - l.ankle[0], v[1] - l.ankle[1], v[2] - l.ankle[2]];
+      const c = Math.cos(a), s = Math.sin(a);
+      const kxd: V3 = [axis[1] * d[2] - axis[2] * d[1], axis[2] * d[0] - axis[0] * d[2], axis[0] * d[1] - axis[1] * d[0]];
+      const kd = axis[0] * d[0] + axis[1] * d[1] + axis[2] * d[2];
+      return add(l.ankle, [d[0] * c + kxd[0] * s + axis[0] * kd * (1 - c), d[1] * c + kxd[1] * s + axis[1] * kd * (1 - c), d[2] * c + kxd[2] * s + axis[2] * kd * (1 - c)]);
+    };
+    // Turn whichever way lifts the foot, by the smallest angle that clears the ice.
+    const dir = low(pts.map((v) => turn(v, 0.1))) > low(pts) ? 1 : -1;
+    let lo = 0, hi = Math.PI / 2;
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (low(pts.map((v) => turn(v, m * dir))) >= 0) hi = m; else lo = m; }
+    const a = hi * dir;
+    return { ...l, toe: turn(l.toe, a), heel: turn(l.heel, a), tip: turn(l.tip, a) };
+  });
+  return { ...sk, legs };
 }

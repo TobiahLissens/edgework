@@ -500,3 +500,19 @@ p{margin:0}
 .ref-code{font-family:var(--display);font-style:italic;font-weight:700;color:var(--rose);font-size:13px;margin-right:4px}
 .ref-code.big{font-size:18px;white-space:nowrap;width:120px}
 .ref-table td.num .ref-code{opacity:.75}
+
+/* Logo: the swash is skated in from left to right, then the dot lands. */
+.logo-swash{overflow:visible}
+.logo-line,.logo-spray{stroke-dasharray:1 2;stroke-dashoffset:1.06}
+.logo-line{animation:logo-draw .8s cubic-bezier(.16,.84,.3,1) .12s forwards}
+.logo-spray{opacity:.22;filter:blur(1.5px);animation:logo-draw .8s cubic-bezier(.16,.84,.3,1) .06s forwards,logo-fade .7s ease-out .75s forwards}
+.logo-dot{transform-box:fill-box;transform-origin:center;transform:scale(0);animation:logo-dot .38s cubic-bezier(.34,1.7,.5,1) .78s forwards}
+@keyframes logo-draw{to{stroke-dashoffset:0}}
+@keyframes logo-fade{to{opacity:0}}
+@keyframes logo-dot{to{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){
+  .logo-line,.logo-spray,.logo-dot{animation:none}
+  .logo-line{stroke-dashoffset:0}
+  .logo-spray{opacity:0}
+  .logo-dot{transform:none}
+}
