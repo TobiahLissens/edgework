@@ -216,12 +216,24 @@ describe('side-view figure', () => {
       expect(airIdx).toBeGreaterThan(0);
       const lastAir = tl.air.lastIndexOf(1);
       const mid = Math.round((airIdx + lastAir) / 2);
-      expect(tl.y[mid] - tl.y[0]).toBeGreaterThan(0.3);
+      expect(tl.y[mid] - tl.y[0]).toBeGreaterThan(0.25);
       const landFoot = j === 'Eu' ? 'L' : 'R';
       const t = tl.duration * 0.98;
       // Settled after landing: the landing blade is on the ice.
       expect(Math.abs(tl.y[tl.y.length - 1] - groundOffset(poseAt(tl, t), landFoot))).toBeLessThan(0.02);
     }
+  });
+
+  it('jumps take as long in the air as recorded jumps, and rise to match', () => {
+    const flight = (tl: ReturnType<typeof jumpTimeline>) => (tl.air.lastIndexOf(1) - tl.air.indexOf(1)) * (tl.duration / (tl.air.length - 1));
+    const triple = jumpTimeline('Lz', 3), double = jumpTimeline('Lz', 2);
+    expect(flight(triple)).toBeGreaterThan(0.55);
+    expect(flight(triple)).toBeLessThan(0.65);
+    expect(flight(double)).toBeGreaterThan(0.42);
+    expect(flight(double)).toBeLessThan(0.5);
+    // Part of the turn is done on the ice before take-off.
+    const a0 = triple.air.indexOf(1), dt = triple.duration / (triple.air.length - 1);
+    expect((triple.yaw[a0] - triple.yaw[a0 - Math.round(0.2 / dt)]) / 360).toBeGreaterThan(0.35);
   });
 
   it('spins end facing backward, and a change of foot moves to the other foot', () => {

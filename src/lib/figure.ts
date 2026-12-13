@@ -54,7 +54,7 @@ export interface Timeline {
 
 const FPS = 120;
 const D = Math.PI / 180;
-export const SEG = { thigh: 0.4, shin: 0.39, foot: 0.17, torso: 0.46, upper: 0.28, fore: 0.26, head: 0.1, hip: 0.09, shoulder: 0.17 };
+export const SEG = { thigh: 0.36, shin: 0.35, foot: 0.16, torso: 0.41, upper: 0.25, fore: 0.23, head: 0.1, hip: 0.085, shoulder: 0.16 };
 
 // ---------- Kinematics ----------
 
@@ -139,7 +139,10 @@ const ARMS_OUT: Arm = [12, 80, 10, 0];
 // Air and landing, landing on the right foot.
 const AIR = P(0, [8, -14, 28, 0.8], [0, 0, 0, 0.6], ARMS_TIGHT, ARMS_TIGHT);
 const OPENING = P(6, [-8, 14, 12, 0.8], [6, 0, 14, 0.3], [30, 55, 30, 30], [30, 55, 30, 30]);
-const LAND = P(18, [-35, 22, 5, 0.9], [14, 0, 50, 0], [18, 75, 15, 0], [18, 75, 15, 0]);
+const LAND = P(14, [-30, 22, 5, 0.9], [10, 0, 30, 0], [24, 60, 20, 10], [24, 60, 20, 10]);
+const SPIN_EXIT = P(18, [-35, 22, 5, 0.9], [14, 0, 50, 0], [18, 75, 15, 0], [18, 75, 15, 0]);
+// The knee keeps bending after touchdown: recorded landings bottom out about 0.4 s later.
+const LAND_SINK = P(24, [-52, 22, 4, 0.95], [30, 0, 70, 0], [16, 80, 12, 0], [16, 80, 12, 0]);
 const GLIDE = P(24, [-58, 22, 0, 1], [6, 0, 26, 0], ARMS_OUT, ARMS_OUT);
 
 // Toe jumps: glide on one foot, reach back with the other and vault over the pick.
@@ -254,7 +257,8 @@ function build(keys: Key[], yaw0: number, turn: (raw: number) => number, halves:
     while (e < n && Number.isNaN(ground[e])) e++;
     const g0 = j > 0 ? ground[j - 1] : ground[e], g1 = e < n ? ground[e] : g0;
     const span = e - j + 1;
-    const H = 0.12 + 0.55 * Math.min(1, (span * dt) / 0.9);
+    // A thrown body: the rise follows from the flight time, h = g·T²/8.
+    const H = (9.81 * (span * dt) ** 2) / 8 + 0.04;
     for (let m = j; m < e; m++) {
       const s = (m - j + 1) / span;
       ground[m] = lerp(g0, g1, s) + H * 4 * s * (1 - s);
@@ -281,38 +285,50 @@ const JUMP_FEET: Record<FigureJump, { takeoff: string; landing: string; pick?: F
   Eu: { takeoff: 'RBO', landing: 'LBI' }
 };
 
+/**
+ * Timing from motion-capture recordings of skaters' jumps (FS-Jump3D, 2024):
+ * flight time grows by about 0.125 s per revolution (a triple is about 0.6 s
+ * in the air), peak rotation is about 5 rev/s in a triple and 4 in a double,
+ * about half a turn is already done on the ice in the last 0.2 s before
+ * takeoff, and the rotation carries on for a quarter turn after landing.
+ */
+export function flightTime(airRevs: number) { return 0.22 + 0.125 * airRevs; }
+function peakRate(airRevs: number) { return 360 * (1.6 + 1.15 * airRevs); }
+
 export function jumpTimeline(jump: FigureJump, airRevs: number): Timeline {
   const j = JUMP_FEET[jump];
   const tf = j.takeoff[0] as Foot, lf = j.landing[0] as Foot;
   const keys: Key[] = [];
   const entry = { key: 'fig.entry', edge: j.takeoff };
+  const peak = peakRate(airRevs);
   let t = 0;
   if (j.pick) {
     const f = (p: Pose) => (tf === 'R' ? p : swap(p));
-    keys.push({ t: 0, pose: f(TOE_E1), w: 0, v: 1.3, g: tf, label: entry });
-    keys.push({ t: 0.9, pose: f(TOE_E2), w: 30, v: 1.25, g: tf });
-    keys.push({ t: 1.3, pose: f(TOE_PICK), w: 60, v: 1.15, g: tf, label: { key: 'fig.pick', foot: j.pick } });
-    keys.push({ t: 1.48, pose: f(TOE_VAULT), w: 300, v: 1.1, g: j.pick, flex: true, label: { key: 'fig.takeoff' } });
-    t = 1.48;
+    keys.push({ t: 0, pose: f(TOE_E1), w: 0, v: 1.6, g: tf, label: entry });
+    keys.push({ t: 0.62, pose: f(TOE_E2), w: 40, v: 1.5, g: tf });
+    keys.push({ t: 0.9, pose: f(TOE_PICK), w: 150, v: 1.4, g: tf, label: { key: 'fig.pick', foot: j.pick } });
+    keys.push({ t: 1.04, pose: f(TOE_VAULT), w: peak * 0.75, v: 1.5, g: j.pick, flex: true, label: { key: 'fig.takeoff' } });
+    t = 1.04;
   } else {
     const [e1, e2, up] =
       jump === 'S' ? [SAL_E1, SAL_E2, SAL_UP] : jump === 'A' ? [AXEL_E1, AXEL_E2, AXEL_UP] : jump === 'Eu' ? [EU_E1, LOOP_E2, EU_UP] : [LOOP_E1, LOOP_E2, LOOP_UP];
-    keys.push({ t: 0, pose: e1, w: 0, v: 1.3, g: tf, label: entry });
-    keys.push({ t: 0.9, pose: e2, w: jump === 'S' ? 120 : 30, v: 1.2, g: tf });
-    keys.push({ t: 1.35, pose: up, w: 300, v: 1.1, g: tf, flex: true, label: { key: 'fig.takeoff', edge: j.takeoff } });
-    t = 1.35;
+    keys.push({ t: 0, pose: e1, w: 0, v: 1.6, g: tf, label: entry });
+    keys.push({ t: 0.62, pose: e2, w: jump === 'S' ? 160 : 60, v: 1.5, g: tf });
+    keys.push({ t: 0.95, pose: up, w: peak * 0.5, v: 1.5, g: tf, flex: true, label: { key: 'fig.takeoff', edge: j.takeoff } });
+    t = 0.95;
   }
-  const airT = 0.5 + 0.17 * airRevs;
+  const T = flightTime(airRevs);
   const fl = (p: Pose) => (lf === 'R' ? p : swap(p));
-  const rate = (airRevs * 360) / airT;
-  keys.push({ t: t + 0.1, pose: lerpPose(keys[keys.length - 1].pose, fl(AIR), 0.6), w: rate, v: 1.1, g: null, flex: true, count: true, label: { key: 'fig.air' } });
-  keys.push({ t: t + 0.25, pose: fl(AIR), w: rate * 1.15, v: 1.1, g: null, flex: true });
-  keys.push({ t: t + 0.1 + airT - 0.2, pose: fl(AIR), w: rate * 1.15, v: 1.1, g: null, flex: true });
-  keys.push({ t: t + 0.1 + airT - 0.03, pose: fl(OPENING), w: rate * 0.5, v: 1.1, g: null, flex: true });
-  const land = t + 0.1 + airT;
-  keys.push({ t: land, pose: fl(LAND), w: 0, v: 1.05, g: lf, label: { key: 'fig.landing', edge: j.landing } });
-  keys.push({ t: land + 0.55, pose: fl(GLIDE), w: 0, v: 0.95, g: lf });
-  keys.push({ t: land + 1.4, pose: fl(GLIDE), w: 0, v: 0.8, g: lf });
+  // The takeoff key is the last moment on the ice; the flight starts just after it.
+  const lift = t + 0.06, land = lift + T;
+  keys.push({ t: lift, pose: lerpPose(keys[keys.length - 1].pose, fl(AIR), 0.6), w: peak * 0.9, v: 1.9, g: null, flex: true, count: true, label: { key: 'fig.air' } });
+  keys.push({ t: lift + 0.22 * T, pose: fl(AIR), w: peak, v: 1.9, g: null, flex: true });
+  keys.push({ t: lift + 0.78 * T, pose: fl(AIR), w: peak, v: 1.9, g: null, flex: true });
+  keys.push({ t: lift + 0.93 * T, pose: fl(OPENING), w: peak * 0.6, v: 1.9, g: null, flex: true });
+  keys.push({ t: land, pose: fl(LAND), w: peak * 0.25, v: 2, g: lf, label: { key: 'fig.landing', edge: j.landing } });
+  keys.push({ t: land + 0.4, pose: fl(LAND_SINK), w: 0, v: 1.8, g: lf });
+  keys.push({ t: land + 1.05, pose: fl(GLIDE), w: 0, v: 1.5, g: lf });
+  keys.push({ t: land + 1.6, pose: fl(GLIDE), w: 0, v: 1.3, g: lf });
   const yaw0 = j.forward ? 0 : 180;
   return build(keys, yaw0, () => airRevs * 360, true);
 }
@@ -361,7 +377,7 @@ export function spinTimeline(position: SpinPos, flying: boolean, changeFoot: boo
       t += 0.45;
     });
   });
-  keys.push({ t, pose: LAND, w: 220, v: 0.7, g: 'R', label: { key: 'fig.exit', edge: 'RBO' } });
+  keys.push({ t, pose: SPIN_EXIT, w: 220, v: 0.7, g: 'R', label: { key: 'fig.exit', edge: 'RBO' } });
   keys.push({ t: t + 0.6, pose: GLIDE, w: 0, v: 1.0, g: 'R' });
   keys.push({ t: t + 1.4, pose: GLIDE, w: 0, v: 0.8, g: 'R' });
   // End facing backward (yaw 180 mod 360), turning at least as far as planned.

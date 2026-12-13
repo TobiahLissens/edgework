@@ -8,7 +8,8 @@ import { Trace } from './Trace';
  * The moment of each animation that best shows the element: the take-off for jumps
  * (in the air they all look alike at this size), the held position for spins.
  */
-const JUMP_T: Record<FigureJump, number> = { T: 0.3, S: 0.26, Lo: 0.21, F: 0.3, Lz: 0.3, A: 0.18, Eu: 0.22 };
+/** Jumps: seconds into the entry, the reach before the pick or the coiled edge before take-off. */
+const JUMP_T: Record<FigureJump, number> = { T: 0.76, S: 0.63, Lo: 0.51, F: 0.76, Lz: 0.76, A: 0.45, Eu: 0.53 };
 const SPIN_T = { U: 0.21, S: 0.58, C: 0.32, L: 0.34 } as const;
 
 /** Card icon: a small side-view skater for jumps and spins, the traced edge for everything else. */
@@ -16,7 +17,8 @@ export function ElementIcon({ el }: { el: Element }) {
   const icon = useMemo(() => {
     if (el.jump) {
       const j = (el.code === 'Eu' ? 'Eu' : el.jump.jump) as FigureJump;
-      const sc = sceneAt(jumpTimeline(j, j === 'A' ? 1.5 : 1), JUMP_T[j]);
+      const tl = jumpTimeline(j, j === 'A' ? 1.5 : 1);
+      const sc = sceneAt(tl, JUMP_T[j] / tl.duration);
       return { layers: [{ scene: sc, cx: 22 }] as MiniLayer[], kind: 'jump' as const };
     }
     if (el.spin && el.spin.position !== 'Co') {

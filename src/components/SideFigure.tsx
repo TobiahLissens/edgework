@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { mirrorEdge } from '../data/elements';
 import { useT } from '../i18n';
-import { bodiceRings, bunAt, hull, settleFeet, sceneAt, skeleton, skirtRings, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
+import { bodiceRings, hull, settleFeet, sceneAt, skeleton, skirtRings, toWorld, type Foot, type Timeline, type V3 } from '../lib/figure';
+import { newHair, ponytailAt } from '../lib/ponytail';
 import { AnimControls, useAnimClock } from './AnimControls';
 
 const S = 74; // pixels per body unit
@@ -21,6 +22,28 @@ function capsule(a: number[], b: number[], ra: number, rb: number): string {
   return `M${f(a[0] + nx * ra)} ${f(a[1] + ny * ra)} L${f(b[0] + nx * rb)} ${f(b[1] + ny * rb)} A${f(rb)} ${f(rb)} 0 0 0 ${f(b[0] - nx * rb)} ${f(b[1] - ny * rb)} L${f(a[0] - nx * ra)} ${f(a[1] - ny * ra)} A${f(ra)} ${f(ra)} 0 0 0 ${f(a[0] + nx * ra)} ${f(a[1] + ny * ra)}Z`;
 }
 const other = (f: Foot): Foot => (f === 'L' ? 'R' : 'L');
+
+/** Outline of the ponytail: a smoothed curve through the chain, full near the tie and tapering to the tip. */
+function tailPath(pts: [number, number][]): string {
+  const cr = (a: number, b: number, c: number, d: number, u: number) =>
+    0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (-a + 3 * b - 3 * c + d) * u * u * u);
+  const sm: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let k = 0; k < 4; k++) { const u = k / 4; sm.push([cr(p0[0], p1[0], p2[0], p3[0], u), cr(p0[1], p1[1], p2[1], p3[1], u)]); }
+  }
+  sm.push(pts[pts.length - 1]);
+  const left: string[] = [], right: string[] = [];
+  sm.forEach((q, i) => {
+    const a = sm[Math.max(0, i - 1)], b = sm[Math.min(sm.length - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const s = i / (sm.length - 1);
+    const w = s < 0.2 ? 1.7 + 1.1 * Math.sqrt(s / 0.2) : 0.35 + 2.45 * (1 - Math.pow((s - 0.2) / 0.8, 1.3));
+    left.push(`${(q[0] - (dy / l) * w).toFixed(1)} ${(q[1] + (dx / l) * w).toFixed(1)}`);
+    right.push(`${(q[0] + (dy / l) * w).toFixed(1)} ${(q[1] - (dx / l) * w).toFixed(1)}`);
+  });
+  return 'M' + left.join(' L') + ' L' + right.reverse().join(' L') + 'Z';
+}
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 interface Seg { a: [number, number]; b: [number, number]; z: number; w: number; c: string; depth: boolean; poly?: string }
@@ -74,6 +97,7 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
   }, [timeline]);
 
   const sk = settleFeet(skeleton(sc.pose), sc.y);
+  const hair = useRef(newHair());
   const P = (v: V3): [number, number, number] => {
     const w = toWorld(v, sc.yaw);
     return [ox + sc.x * S * squeeze + w[0] * S, GY - (sc.y + w[1]) * S, cw ? -w[2] : w[2]];
@@ -111,12 +135,17 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
   for (let i = 0; i < rings.length - 1; i++) shape([...rings[i], ...rings[i + 1]], 'var(--ink)', 0);
   const skirt = skirtRings(sc);
   shape([...skirt.waist, ...skirt.hem], 'var(--ink)', 0);
-  segs.sort((p, q) => p.z - q.z);
-
   const head = P(sk.head);
   const nose = P(sk.nose);
-  const bun = P(bunAt(sk));
-  const bunBehind = bun[2] < head[2];
+  // The ponytail: drawn with the body when it hangs behind the head, over the head when it swings in front.
+  const tail = ponytailAt(hair.current, timeline, clock.time * timeline.duration, squeeze)
+    .map((q) => [ox + q[0] * S, GY - q[1] * S, cw ? -q[2] : q[2]] as const);
+  const tailZ = tail.reduce((m, q) => m + q[2], 0) / tail.length;
+  const tailD = tailPath(tail.map((q) => [q[0], q[1]]));
+  const tailFront = tailZ > head[2];
+  if (!tailFront) segs.push({ a: [0, 0], b: [0, 0], z: tailZ, w: 0, c: 'var(--ink)', depth: false, poly: tailD });
+  segs.sort((p, q) => p.z - q.z);
+
   const facingUs = nose[2] > head[2] + 0.02;
   const eye: [number, number] = [head[0] + (nose[0] - head[0]) * 0.55, head[1] + (nose[1] - head[1]) * 0.55 - 1];
   const rootX = ox + sc.x * S * squeeze;
@@ -151,9 +180,9 @@ export function SideFigure({ timeline, cw, resetKey, label }: { timeline: Timeli
             opacity={s.depth ? (0.5 + 0.5 * clamp((s.z + 0.12) / 0.24)).toFixed(2) : undefined}
           />
         ))}
-        {bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.4" fill="var(--ink)" />}
         <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="7" fill="var(--ink)" />
-        {!bunBehind && <circle cx={bun[0].toFixed(1)} cy={bun[1].toFixed(1)} r="4.4" fill="var(--ink)" />}
+        <circle cx={tail[0][0].toFixed(1)} cy={tail[0][1].toFixed(1)} r="2.6" fill="var(--ink)" />
+        {tailFront && <path d={tailD} fill="var(--ink)" />}
         {facingUs && <circle cx={eye[0].toFixed(1)} cy={eye[1].toFixed(1)} r="1.8" fill="var(--bg)" />}
         <text x="16" y="28" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
         {revs && (
