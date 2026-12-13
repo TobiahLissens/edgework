@@ -99,7 +99,7 @@ const PAGES: Record<string, { title: L; description: L; noindex?: boolean; kind?
       'Plan kunstschaatsprogramma\'s: voeg elementen toe, kies niveaus en GOE, zet ze op je muziek en op de ijsbaan, controleer de regels en bekijk een doorloop.'
     )
   },
-  '/programs/library/': {
+  '/grand-prix/': {
     kind: 'app',
     title: l('Grand Prix program library: judges’ scores by skater and element', 'Grand Prix-programmabibliotheek: juryscores per schaatser en element'),
     description: l(

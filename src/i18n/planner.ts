@@ -2,6 +2,7 @@
 
 export const plannerEn = {
   'nav.programsShort': 'Programs',
+  'nav.grandPrix': 'Grand Prix',
   'nav.sov': 'Scale of Values',
   'nav.codes': 'Abbreviations',
   'home.refLinks': 'Look up base values in the {sov}, or what codes mean in the {codes}.',
@@ -109,6 +110,7 @@ export const plannerEn = {
   'imp.bv': 'Base value',
   'imp.fall': 'fall',
   'imp.unknown': 'Edgework doesn’t know this code: it is kept, but not scored.',
+  'imp.notCounted': 'Not counted by the panel: left out',
   'imp.simplify': 'Simplify',
   'imp.clean': 'Plan what was meant',
   'imp.cleanHint': 'Drop the panel’s calls (<, <<, q, e, !): 4Lzq becomes 4Lz.',
@@ -275,6 +277,7 @@ export const plannerEn = {
 
 export const plannerNl: Record<keyof typeof plannerEn, string> = {
   'nav.programsShort': 'Programma\'s',
+  'nav.grandPrix': 'Grand Prix',
   'nav.sov': 'Scale of Values',
   'nav.codes': 'Afkortingen',
   'home.refLinks': 'Zoek basiswaarden op in de {sov}, of wat codes betekenen bij de {codes}.',
@@ -382,6 +385,7 @@ export const plannerNl: Record<keyof typeof plannerEn, string> = {
   'imp.bv': 'Basiswaarde',
   'imp.fall': 'val',
   'imp.unknown': 'Edgework kent deze code niet: hij blijft staan, maar telt niet mee.',
+  'imp.notCounted': 'Niet meegeteld door het panel: weggelaten',
   'imp.simplify': 'Vereenvoudigen',
   'imp.clean': 'Plan wat bedoeld was',
   'imp.cleanHint': 'Laat de calls van het panel weg (<, <<, q, e, !): 4Lzq wordt 4Lz.',

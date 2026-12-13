@@ -40,7 +40,8 @@ function pages(lang: Lang) {
       <Route path="programs" element={<MyPrograms />} />
       <Route path="programs/new" element={<NewProgram />} />
       <Route path="programs/import" element={<ImportSheet />} />
-      <Route path="programs/library" element={<Library />} />
+      <Route path="grand-prix" element={<Library />} />
+      <Route path="programs/library" element={<LibraryMoved lang={lang} />} />
       <Route path="programs/open" element={<OpenShared />} />
       <Route path="programs/:id/sheet" element={<ProgramSheet />} />
       <Route path="programs/:id/:view?" element={<ProgramEditor />} />
@@ -53,6 +54,12 @@ function pages(lang: Lang) {
       <Route path="*" element={<Glossary />} />
     </Route>
   );
+}
+
+/** The library's first address: keep links with a search working. */
+function LibraryMoved({ lang }: { lang: Lang }) {
+  const { search } = useLocation();
+  return <Navigate to={localize('/grand-prix/', lang) + search} replace />;
 }
 
 function OldElement({ lang }: { lang: Lang }) {

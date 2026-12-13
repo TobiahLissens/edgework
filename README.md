@@ -30,7 +30,7 @@ npm test
 
 ## Competition library
 
-`/programs/library/` lists Grand Prix singles programs as the judges scored them: every element, each judge's GOE, the components and the deductions. Every program links back to the official ISU PDF, opened at the skater's page, and can be turned into an editable program ("Plan from this program").
+`/grand-prix/` (Grand Prix in the main menu) lists Grand Prix singles programs as the judges scored them: every element, each judge's GOE, the components and the deductions. Every program links back to the official ISU PDF, opened at the skater's page, and can be turned into an editable program ("Plan from this program").
 
 The data is read from the ISU's **"Judges details per skater"** PDFs on results.isu.org and stored as static JSON in `public/library/`: one file per season (`2025-26.json`, one program per line) and `index.json`. The app loads the files when the page opens; nothing is fetched from the ISU by visitors.
 

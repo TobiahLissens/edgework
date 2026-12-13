@@ -120,4 +120,21 @@ describe('judges details protocol', () => {
     ].map(L))!;
     expect(sheet.skaters[0].elements.map((e) => [e.code, e.judges.length, e.panel])).toEqual([['2A', 9, 4.2], ['1F!*', 0, 0]]);
   });
+
+  it('plans sequences, Eulers with calls, spins without a level and jumps that did not count', () => {
+    const c = (code: string) => planCode(code, DEFAULT_SIMPLIFY);
+    expect(c('3A+Eu+3S+2A+SEQ')).toBe('3A+Eu+3S+2A');
+    expect(c('3Lz!+1Eu<<+3S<')).toBe('3Lz+Eu+3S');
+    expect(c('2A+2A+A+SEQ')).toBe('2A+2A');
+    expect(c('3Lz+A+SEQ')).toBe('3Lz');
+    expect(c('Lz')).toBe('');
+    expect(c('CSSp')).toBe('CSSpB');
+    expect(c('FCCoSp')).toBe('FCCoSpB');
+    for (const code of ['3A+Eu+3S+2A', '3Lz+Eu+3S', 'CSSpB', 'FCCoSpB']) expect(score({ code, grade: 0 }).kind).not.toBe('unknown');
+    expect(score({ code: '3A+Eu+3S+2A', grade: 0 }).bv).toBe(15.6);
+    const rows = planRows({ rank: 1, name: '', nation: '', total: 0, tes: 0, pcs: 0, deductions: 0, elements: [
+      { no: 1, code: 'Lz', info: [], bv: 0, bonus: false, goe: 0, judges: [], panel: 0 }
+    ] }, DEFAULT_SIMPLIFY);
+    expect(rows[0]).toMatchObject({ code: '', known: false, grade: 0 });
+  });
 });

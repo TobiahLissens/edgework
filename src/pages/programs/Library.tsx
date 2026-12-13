@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT } from '../../i18n';
 import type { Category, Segment } from '../../lib/program';
 import { score } from '../../lib/program';
@@ -105,9 +105,9 @@ export function Library() {
 
   const head = (
     <>
-      <Link className="back" to={to('/programs/')}>‹ {t('pl.myPrograms')}</Link>
       <div className="el-head">
-        <h1 className="hero-title" style={{ fontSize: 44 }}>{t('lib.title')}</h1>
+        <span className="kicker">{t('nav.grandPrix')}</span>
+        <h1 className="hero-title">{t('lib.title')}</h1>
         <p className="lede">{t('lib.lede')}</p>
       </div>
     </>

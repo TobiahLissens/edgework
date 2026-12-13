@@ -34,7 +34,8 @@ export function score(item: ProgramItem): Scored {
   const allJumps = parts.every((p) => JUMP.test(p));
   if (allJumps) {
     const bvs = parts.map((p) => baseValue(p));
-    if (bvs.some((b) => b === undefined) || parts.length > 3) return unknown(code, parts);
+    // Up to four jumps: a jump sequence such as 3A+Eu+3S+2A.
+    if (bvs.some((b) => b === undefined) || parts.length > 4) return unknown(code, parts);
     // GOE follows the jump with the highest (reduced) base value.
     let hardest = parts[0];
     for (const p of parts) if ((baseValue(p) ?? 0) > (baseValue(hardest) ?? 0)) hardest = p;

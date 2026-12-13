@@ -148,16 +148,24 @@ export const DEFAULT_SIMPLIFY: SimplifyOpts = { clean: true, fewerRevs: false, l
 
 const JUMP_PART = /^([1-5])(T|S|Lo|F|Lz|A)(e|!)?(q|<<|<)?$/;
 
+/** A jump the panel did not count: no revolutions in its code ("Lz", "A"), worth nothing. */
+const NOT_COUNTED = /^(T|S|Lo|F|Lz|A)(e|!)?(q|<<|<)?$/;
+
 /**
  * The code to plan for an element. Protocol-only marks always go: the invalid star,
- * +REP, +SEQ and +COMBO, and the Euler's "1Eu" becomes Eu.
+ * +REP, +SEQ and +COMBO; the Euler's "1Eu" (with any calls) becomes Eu; jumps the
+ * panel did not count are left out; a spin or step sequence without a level gets
+ * level B. An empty code means nothing is left to plan.
  */
 export function planCode(code: string, o: SimplifyOpts): string {
   const parts = code
     .replace(/\*/g, '')
     .split('+')
-    .filter((p) => !/^(REP|SEQ|COMBO)$/i.test(p))
-    .map((p) => (/^1?Eu$/.test(p) ? 'Eu' : p));
+    .filter((p) => !/^(REP|SEQ|COMBO)$/i.test(p) && !NOT_COUNTED.test(p))
+    .map((p) => (/^1?Eu(q|<<|<)?$/.test(p) ? 'Eu' : p));
+  // An Euler only links two jumps: one left at either end has nothing to link.
+  while (parts[0] === 'Eu') parts.shift();
+  while (parts[parts.length - 1] === 'Eu') parts.pop();
   return parts
     .map((p) => {
       const j = JUMP_PART.exec(p);
@@ -166,6 +174,7 @@ export function planCode(code: string, o: SimplifyOpts): string {
         if (o.fewerRevs) revs = Math.max(1, revs - 1);
         return `${revs}${j[2]}${o.clean ? '' : (j[3] ?? '') + (j[4] ?? '')}`;
       }
+      if (/(Sp|StSq)$/.test(p)) return p + 'B';
       if (o.levelCap) {
         const lv = /^(.*(?:Sp|StSq))([1-4])(V?)$/.exec(p);
         if (lv && Number(lv[2]) > 2) return `${lv[1]}2${lv[3]}`;
@@ -175,12 +184,13 @@ export function planCode(code: string, o: SimplifyOpts): string {
     .join('+');
 }
 
+/** One element of the sheet and what goes in the plan; code is empty when nothing does. */
 export interface PlannedRow { el: SheetElement; code: string; grade: number; known: boolean }
 
 export function planRows(s: SheetSkater, o: SimplifyOpts): PlannedRow[] {
   return s.elements.map((el) => {
     const code = planCode(el.code, o);
-    return { el, code, grade: o.keepGoe ? panelGrade(el.judges) : 0, known: isValid(code) };
+    return { el, code, grade: code && o.keepGoe ? panelGrade(el.judges) : 0, known: !!code && isValid(code) };
   });
 }
 

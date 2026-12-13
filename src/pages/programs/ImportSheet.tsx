@@ -67,7 +67,7 @@ export function ImportSheet() {
     const p = blankProgram(segment, `${properName(skater.name)} · ${segName(t, segment)}`, {
       level,
       category,
-      items: rows.map((r) => newItem(r.code, r.grade))
+      items: rows.filter((r) => r.code).map((r) => newItem(r.code, r.grade))
     });
     saveProgram(p);
     navigate(to(`/programs/${p.id}/`), { replace: true });
@@ -83,7 +83,7 @@ export function ImportSheet() {
   return (
     <div className="wrap page">
       {preload
-        ? <Link className="back" to={to('/programs/library/')}>‹ {t('lib.title')}</Link>
+        ? <Link className="back" to={to('/grand-prix/')}>‹ {t('lib.title')}</Link>
         : <Link className="back" to={to('/programs/new/')}>‹ {t('pl.newTitle')}</Link>}
       <div className="el-head">
         <h1 className="hero-title" style={{ fontSize: 44 }}>{t('imp.title')}</h1>
@@ -149,10 +149,16 @@ export function ImportSheet() {
                               <span className="mono">{r.el.code}</span>
                               {fall && <span className="tag imp-fall">{t('imp.fall')}</span>}
                             </td>
-                            <th scope="row" className="mono" style={{ fontWeight: 700, color: r.known ? undefined : 'var(--rose)' }} title={r.known ? undefined : t('imp.unknown')}>
-                              {r.code}{!r.known && ' ?'}
-                            </th>
-                            <td style={{ textAlign: 'right' }} className="mono">{r.grade > 0 ? '+' + r.grade : r.grade}</td>
+                            {!r.code ? (
+                              <th scope="row" colSpan={2} className="muted small" style={{ fontWeight: 600 }}>{t('imp.notCounted')}</th>
+                            ) : (
+                              <>
+                                <th scope="row" className="mono" style={{ fontWeight: 700, color: r.known ? undefined : 'var(--rose)' }} title={r.known ? undefined : t('imp.unknown')}>
+                                  {r.code}{!r.known && ' ?'}
+                                </th>
+                                <td style={{ textAlign: 'right' }} className="mono">{r.grade > 0 ? '+' + r.grade : r.grade}</td>
+                              </>
+                            )}
                             <td style={{ textAlign: 'right' }} className="mono">{r.known ? score({ code: r.code, grade: 0 }).bv.toFixed(2) : '–'}</td>
                           </tr>
                         );
