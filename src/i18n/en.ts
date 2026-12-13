@@ -60,8 +60,6 @@ export const en = {
   'el.watch': 'Watch it explained',
   'el.noVideo': 'No video yet for this exact element. We only show videos made for it specifically.',
   'el.videoFallback': 'Open on YouTube',
-  'el.videoTap': 'tap to play here',
-  'el.videoConsent': 'Plays from YouTube (privacy-enhanced mode). Tap to load.',
   'el.abbr': 'Abbreviations',
   'el.related': 'Related',
   'el.notScored': 'Not a scored element on its own',

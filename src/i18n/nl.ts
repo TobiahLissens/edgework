@@ -59,8 +59,6 @@ export const nl: Record<keyof typeof en, string> = {
   'el.watch': 'Bekijk de uitleg',
   'el.noVideo': 'Nog geen video voor precies dit element. We tonen alleen video’s die er specifiek over gaan.',
   'el.videoFallback': 'Openen op YouTube',
-  'el.videoTap': 'tik om hier af te spelen',
-  'el.videoConsent': 'Speelt af via YouTube (privacymodus). Tik om te laden.',
   'el.abbr': 'Afkortingen',
   'el.related': 'Verwant',
   'el.notScored': 'Geen apart beoordeeld element',

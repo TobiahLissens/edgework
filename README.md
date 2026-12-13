@@ -18,7 +18,7 @@ npm run build      # static site in dist/
 - **Base values and GOE**: ISU Communication No. 2786, *Single & Pair Skating, Scale of Values*, valid as of July 1, 2026 (updated 8 May 2026). `src/data/sov.json` is generated from the PDF with `scripts/extract-sov.py`; the GOE for each grade comes straight from the table, not from a formula.
 - **Level features, +GOE bullets and error reductions**: ISU Communication No. 2788 (season 2026/27), in `src/data/goe.ts`.
 - **Element texts** (`src/data/elements.ts`) are written for this app in English and Dutch.
-- **Videos** (`src/data/elements.ts`, `src/data/videos.ts`) are only added when a video is about that exact element or variant. They load from YouTube's privacy-enhanced domain only after a tap.
+- **Videos** (`src/data/elements.ts`, `src/data/videos.ts`) are only added when a video is about that exact element or variant. They are embedded from YouTube and show their thumbnail straight away.
 
 When the ISU publishes a new scale, regenerate the table:
 
