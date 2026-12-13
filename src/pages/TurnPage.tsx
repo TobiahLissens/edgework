@@ -27,6 +27,9 @@ export function VariantPickers({ foot, dir, edge, setFoot, setDir, setEdge, foot
   );
 }
 
+/** The side-view figure for turns is hidden for now; flip to show it again. */
+const SHOW_TURN_FIGURE = false;
+
 const RULES = {
   three: { edge: 'turn.edgeChanges', rot: 'turn.with', circle: 'turn.same' },
   bracket: { edge: 'turn.edgeChanges', rot: 'turn.against', circle: 'turn.same' },
@@ -65,7 +68,7 @@ export function TurnPage({ el }: { el: Element }) {
               <LoopTracing kind={kind === 'twizzle' ? 'twizzle' : 'loop'} foot={foot} variantLabel={variant} revs={revs} setRevs={setRevs} />
             )}
           </section>
-          <section className="panel">
+          {SHOW_TURN_FIGURE && <section className="panel">
             <SideFigure
               timeline={timeline}
               cw={sense.cw}
@@ -73,7 +76,7 @@ export function TurnPage({ el }: { el: Element }) {
               label={t('fig.turnLabel', { name: variant })}
               note={t('fig.turnNote')}
             />
-          </section>
+          </section>}
           <div className="fact-grid">
             <div className="fact"><span className="k">{t('turn.entry')}</span><span className="v">{entryCode} · {edgeName(entryCode, lang, false)}</span></div>
             {exit && <div className="fact"><span className="k">{t('turn.exit')}</span><span className="v">{exitCode} · {edgeName(exitCode, lang, false)}</span></div>}
