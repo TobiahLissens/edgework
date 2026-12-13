@@ -24,7 +24,7 @@ import { buildIndex, checkProgram, fallbackName, mergeEvent, seasonJson, seasonO
 const DIR = join(import.meta.dirname, '..', 'public', 'library');
 const HOST = 'https://results.isu.org/results/';
 const UA = 'Edgework library updater (figure skating learning app)';
-/** Grand Prix folder prefixes tried by `discover`; the Final is added separately. */
+/** Grand Prix folder prefixes tried by `discover`, with the calendar year (gpusa2025); the Final is gpf2025. */
 const GP = ['gpusa', 'gpcan', 'gpchn', 'gpfra', 'gpfin', 'gpjpn', 'gpita', 'gpgbr', 'gprus', 'gpesp'];
 const STANDARD = ['FSKMSINGLES', 'FSKWSINGLES'].flatMap((d) => ['QUAL000100', 'FNL-000100'].map((s) => `${d}-----------${s}--_JudgesDetailsperSkater.pdf`));
 
@@ -126,7 +126,7 @@ function seasonArg(a = ''): [string, string, number] {
 async function discover(arg: string) {
   const [season, folder, year] = seasonArg(arg);
   const known = new Set(load(season).events.map((e) => e.id));
-  const ids = [...GP.map((p) => p + year), `gpf${folder.slice(6)}`].filter((id) => !known.has(id));
+  const ids = [...GP.map((p) => p + year), `gpf${year}`].filter((id) => !known.has(id));
   console.log(`${season}: ${known.size} events in the library, looking for ${ids.length} more`);
   let added = 0;
   for (const id of ids) {

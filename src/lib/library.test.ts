@@ -29,7 +29,7 @@ describe('library', () => {
     expect(seasonOf(URL)).toBe('2025-26');
     expect(seasonOf('https://example.org/')).toBeUndefined();
     expect(fallbackName('gpusa2025')).toBe('Skate America 2025');
-    expect(fallbackName('gpf2526')).toBe('Grand Prix Final 2025');
+    expect(fallbackName('gpf2025')).toBe('Grand Prix Final 2025');
     expect(fallbackName('odd')).toBe('odd');
   });
 

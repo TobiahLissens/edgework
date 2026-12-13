@@ -96,4 +96,28 @@ describe('judges details protocol', () => {
   it('refuses text that is not a protocol', () => {
     expect(parseProtocol([['Hello'], ['1', 'world']])).toBeNull();
   });
+
+  it('reads Info marks joined by a comma', () => {
+    const L = (s: string): Line => s.split(' | ');
+    const sheet = parseProtocol([
+      'JUDGES DETAILS PER SKATER', 'MEN FREE SKATING',
+      '5 | Daniel GRASSL | ITA | 9 | 37.21 | 17.21 | 20.00 | 0.00',
+      '1 | 4Lz | 11.50 | -2.46 | -3 | -2 | -4 | -2 | -3 | -2 | -1 | -1 | -2 | 9.04',
+      '2 | 4F!q | !,q | 11.00 | -2.83 | -3 | -3 | -2 | -3 | -2 | -2 | -2 | -3 | -4 | 8.17',
+      'Deductions: | 0.00'
+    ].map(L))!;
+    expect(sheet.skaters[0].elements.map((e) => [e.code, e.info])).toEqual([['4Lz', []], ['4F!q', ['!', 'q']]]);
+  });
+
+  it('keeps an invalid element without grades', () => {
+    const L = (s: string): Line => s.split(' | ');
+    const sheet = parseProtocol([
+      'JUDGES DETAILS PER SKATER', 'WOMEN SHORT PROGRAM',
+      '8 | Young YOU | KOR | 2 | 4.20 | 4.20 | 0.00 | 0.00',
+      '1 | 2A | 3.30 | 0.90 | 3 | 3 | 3 | 2 | 2 | 3 | 2 | 3 | 3 | 4.20',
+      '2 | 1F!* | !,* | 0.00 | x | 0.00 | - | - | - | - | - | - | - | - | - | 0.00',
+      'Deductions: | 0.00'
+    ].map(L))!;
+    expect(sheet.skaters[0].elements.map((e) => [e.code, e.judges.length, e.panel])).toEqual([['2A', 9, 4.2], ['1F!*', 0, 0]]);
+  });
 });

@@ -94,8 +94,8 @@ function elementRow(l: string[]): SheetElement | null {
   let i = 2;
   const info: string[] = [];
   while (i < l.length && !NUM.test(l[i])) {
-    // An Info cell can hold several marks in one piece ("F q" or "<<").
-    for (const m of l[i].split(/\s+/)) if (INFO.test(m)) info.push(m); else return null;
+    // An Info cell can hold several marks in one piece ("F q", "!,q" or "<<").
+    for (const m of l[i].split(/[\s,]+/).filter(Boolean)) if (INFO.test(m)) info.push(m); else return null;
     i++;
   }
   if (!NUM.test(l[i] ?? '')) return null;
@@ -107,8 +107,10 @@ function elementRow(l: string[]): SheetElement | null {
   const last = l[l.length - 1];
   if (!NUM.test(last)) return null;
   // Judges' grades; a judge whose grade was dropped (e.g. for a late entry) shows "-".
-  const judges = l.slice(i, -1).filter((g) => INT.test(g)).map(Number);
-  if (!judges.length) return null;
+  const cells = l.slice(i, -1);
+  const judges = cells.filter((g) => INT.test(g)).map(Number);
+  // An invalid element (*) has no grades at all: every judge shows "-".
+  if (!judges.length && !(cells.length && cells.every((g) => g === '-'))) return null;
   return { no: Number(l[0]), code: l[1], info: info.filter((m) => m !== 'x'), bv, bonus: bonus || info.includes('x'), goe, judges, panel: Number(last) };
 }
 

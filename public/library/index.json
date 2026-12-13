@@ -1,4 +1,15 @@
 {
- "updated": "",
- "seasons": []
+ "updated": "2026-12-13",
+ "seasons": [
+  {
+   "season": "2026-27",
+   "events": 7,
+   "programs": 311
+  },
+  {
+   "season": "2025-26",
+   "events": 7,
+   "programs": 307
+  }
+ ]
 }

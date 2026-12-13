@@ -84,8 +84,7 @@ export function fallbackName(id: string): string {
   const m = /^([a-z]+?)(\d{4})$/.exec(id);
   if (!m) return id;
   const name = EVENT_NAMES[m[1]] ?? m[1].toUpperCase();
-  // The Final's folder carries both years of the season (gpf2526); the others carry the calendar year.
-  return m[1] === 'gpf' ? `${name} 20${m[2].slice(0, 2)}` : `${name} ${m[2]}`;
+  return `${name} ${m[2]}`;
 }
 
 const el = (e: SheetSkater['elements'][number]): LibEl => [e.code, e.info.join(' '), e.bv, e.bonus ? 1 : 0, e.goe, e.judges.join(' '), e.panel];
