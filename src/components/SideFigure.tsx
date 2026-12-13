@@ -136,7 +136,6 @@ export function SideFigure({ timeline, cw, resetKey, label, note }: { timeline: 
   const skirt = skirtRings(sc);
   shape([...skirt.waist, ...skirt.hem], 'var(--ink)', 0);
   const head = P(sk.head);
-  const nose = P(sk.nose);
   // The ponytail: drawn with the body when it hangs behind the head, over the head when it swings in front.
   const tail = ponytailAt(hair.current, timeline, clock.time * timeline.duration, squeeze)
     .map((q) => [ox + q[0] * S, GY - q[1] * S, cw ? -q[2] : q[2]] as const);
@@ -146,8 +145,12 @@ export function SideFigure({ timeline, cw, resetKey, label, note }: { timeline: 
   if (!tailFront) segs.push({ a: [0, 0], b: [0, 0], z: tailZ, w: 0, c: 'var(--ink)', depth: false, poly: tailD });
   segs.sort((p, q) => p.z - q.z);
 
-  const facingUs = nose[2] > head[2] + 0.02;
-  const eye: [number, number] = [head[0] + (nose[0] - head[0]) * 0.55, head[1] + (nose[1] - head[1]) * 0.55 - 1];
+  // Two eyes on the face, either side of the nose line: each shows while it is on the near side of the head,
+  // so a profile shows one and a skater facing us shows both.
+  const fwd = sk.nose.map((v, i) => (v - sk.head[i]) / 0.09);
+  const eyes = [1, -1]
+    .map((side) => P([sk.head[0] + fwd[0] * 0.07, sk.head[1] + fwd[1] * 0.07 + 0.012, sk.head[2] + fwd[2] * 0.07 + side * 0.038]))
+    .filter((q) => q[2] > head[2] + 0.012);
   const rootX = ox + sc.x * S * squeeze;
   const lift = clamp(sc.y > 0 ? (sc.y - (timeline.y[0] ?? 0)) / 0.6 : 0);
 
@@ -183,7 +186,7 @@ export function SideFigure({ timeline, cw, resetKey, label, note }: { timeline: 
         <circle cx={head[0].toFixed(1)} cy={head[1].toFixed(1)} r="7" fill="var(--ink)" />
         <circle cx={tail[0][0].toFixed(1)} cy={tail[0][1].toFixed(1)} r="2.6" fill="var(--ink)" />
         {tailFront && <path d={tailD} fill="var(--ink)" />}
-        {facingUs && <circle cx={eye[0].toFixed(1)} cy={eye[1].toFixed(1)} r="1.8" fill="var(--bg)" />}
+        {eyes.map((q, i) => <circle key={i} cx={q[0].toFixed(1)} cy={q[1].toFixed(1)} r={eyes.length > 1 ? 1.5 : 1.8} fill="var(--bg)" />)}
         <text x="16" y="28" fill="var(--ink)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">{parts.join(' · ')}</text>
         {revs && (
           <text x={W - 16} y="28" textAnchor="end" fill="var(--rose)" fontFamily="Manrope, sans-serif" fontSize="15" fontWeight="700">
