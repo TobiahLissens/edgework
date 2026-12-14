@@ -60,28 +60,15 @@ export function GameHead({ j }: { j: Judgeable }) {
   );
 }
 
-/** The video, loaded only when the player asks for it. */
+/** The video, with a plain link if YouTube won't play it here. */
 export function VideoGate({ id, start, channel, children }: { id: string; start?: number; channel?: string; children: (failed: () => void) => React.ReactNode }) {
   const { t } = useT();
-  const [on, setOn] = useState(false);
   const [failed, setFailed] = useState(false);
   const watch = `https://www.youtube.com/watch?v=${id}${start ? `&t=${Math.floor(start)}s` : ''}`;
   if (failed) {
     return (
       <div className="video">
         <div className="frame jg-frame jg-failed"><a className="btn" href={watch} target="_blank" rel="noreferrer">{t('jg.watchOn')} ↗</a></div>
-      </div>
-    );
-  }
-  if (!on) {
-    return (
-      <div className="video">
-        <button type="button" className="frame jg-frame jg-gate" onClick={() => setOn(true)}>
-          <span className="play"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--on-accent)" d="M8 5v14l11-7z" /></svg></span>
-          <b>{t('jg.load')}</b>
-          <span className="small">{t('jg.consent')}</span>
-        </button>
-        <span className="sub">{channel ? channel + ' · ' : ''}<a href={watch} target="_blank" rel="noreferrer">{t('jg.watchOn')}</a></span>
       </div>
     );
   }

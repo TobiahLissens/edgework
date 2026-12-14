@@ -45,8 +45,6 @@ export const judgeEn = {
   'jg.fairText': 'Marks lock once an element’s score has been on screen, and skipping ahead stops at the first element you haven’t marked.',
   // game
   'jg.calledBy': 'the elements as the technical panel called them',
-  'jg.load': 'Load the video',
-  'jg.consent': 'Plays from YouTube (privacy-enhanced mode). Nothing loads until you tap.',
   'jg.watchOn': 'Watch on YouTube',
   'jg.untimedNote': 'This video isn’t timed yet: it won’t pause before scores, and it may run into the kiss and cry. Mark the elements in any order.',
   'jg.timedNote': 'The video pauses a second before each element’s score appears, until you’ve marked it. Once a score has been on screen, that element locks.',
@@ -179,8 +177,6 @@ export const judgeNl: Record<keyof typeof judgeEn, string> = {
   'jg.fairHead': 'Speel eerlijk',
   'jg.fairText': 'Een element ligt vast zodra de score ervan in beeld is geweest, en vooruitspoelen stopt bij het eerste element dat je nog niet beoordeelde.',
   'jg.calledBy': 'de elementen zoals het technisch panel ze noemde',
-  'jg.load': 'Laad de video',
-  'jg.consent': 'Speelt af via YouTube (privacymodus). Er laadt niets tot je tikt.',
   'jg.watchOn': 'Bekijk op YouTube',
   'jg.untimedNote': 'Deze video is nog niet getimed: hij pauzeert niet voor de scores en kan doorlopen tot in de kiss-and-cry. Beoordeel de elementen in elke volgorde.',
   'jg.timedNote': 'De video pauzeert een seconde voordat de score van een element verschijnt, tot je het beoordeeld hebt. Zodra een score in beeld is geweest, ligt dat element vast.',

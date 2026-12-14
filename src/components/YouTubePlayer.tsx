@@ -8,6 +8,8 @@ interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
   setPlaybackRate(r: number): void;
+  mute(): void;
+  unMute(): void;
   destroy(): void;
 }
 declare global {
@@ -53,7 +55,10 @@ interface Props {
   onError?: () => void;
 }
 
-/** A YouTube player from the privacy-enhanced domain that the page can read and steer. Show it only after the user asks. */
+/**
+ * A YouTube player the page can read and steer. It opens paused on the frame at `start`:
+ * YouTube only shows a frame once it has played, so it starts muted, stops at once and goes back.
+ */
 export const YouTubePlayer = forwardRef<PlayerHandle, Props>(function YouTubePlayer({ id, title, start, onTime, onError }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -71,24 +76,37 @@ export const YouTubePlayer = forwardRef<PlayerHandle, Props>(function YouTubePla
   }), []);
 
   useEffect(() => {
-    let live = true, timer = 0;
+    let live = true, timer = 0, cueing = true;
     const el = document.createElement('div');
     host.current?.appendChild(el);
     loadApi().then(() => {
       if (!live || !window.YT) return;
       player.current = new window.YT.Player(el, {
-        host: 'https://www.youtube-nocookie.com',
         videoId: id,
-        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start: Math.floor(start ?? 0), autoplay: 1 },
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start: Math.floor(start ?? 0), autoplay: 1, mute: 1 },
         events: {
+          onStateChange: (e: { data: number }) => {
+            // The first play is only to show the starting frame.
+            if (cueing && e.data === 1) {
+              cueing = false;
+              const p = player.current!;
+              p.pauseVideo();
+              p.seekTo(start ?? 0, true);
+              p.unMute();
+            }
+          },
           onReady: () => {
             ready.current = true;
+            // If the browser blocks even muted autoplay, the first tap on play just plays.
+            window.setTimeout(() => {
+              if (cueing && live) { cueing = false; player.current?.unMute(); }
+            }, 4000);
             const iframe = host.current?.querySelector('iframe');
             iframe?.setAttribute('title', title);
             iframe?.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
             timer = window.setInterval(() => {
               const p = player.current;
-              if (p && ready.current) cb.current.onTime?.(p.getCurrentTime(), p.getPlayerState() === 1);
+              if (p && ready.current && !cueing) cb.current.onTime?.(p.getCurrentTime(), p.getPlayerState() === 1);
             }, 250);
           },
           onError: () => cb.current.onError?.()
