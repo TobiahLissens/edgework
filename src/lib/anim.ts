@@ -123,6 +123,11 @@ function posAt(path: Path, L: number): { p: P; i: number } {
     const d = Math.hypot(B[0] - A[0], B[1] - A[1]);
     return { p: [A[0] + ((A[0] - B[0]) / d) * -L, A[1] + ((A[1] - B[1]) / d) * -L], i: 0 };
   }
+  if (L >= path.total) {
+    const n = path.pts.length, A = path.pts[n - 2], B = path.pts[n - 1];
+    const d = Math.hypot(B[0] - A[0], B[1] - A[1]), over = L - path.total;
+    return { p: [B[0] + ((B[0] - A[0]) / d) * over, B[1] + ((B[1] - A[1]) / d) * over], i: n - 2 };
+  }
   let i = 0;
   while (i < path.pts.length - 2 && path.cum[i + 1] < L) i++;
   const g = Math.min(1, (L - path.cum[i]) / Math.max(0.001, path.cum[i + 1] - path.cum[i]));
@@ -180,13 +185,17 @@ export function frameAt(path: Path, t: number, foot: Foot, dir: Dir, edge: Edge)
   const skatingFoot: Foot = path.twoFeet && turned ? exit.foot : foot;
   const freeFoot: Foot = skatingFoot === 'L' ? 'R' : 'L';
 
-  // The free foot trails along the tracing (behind a forward skater, in front of a backward one)
-  // and comes in beside the skating foot for the turn.
+  // The free foot comes in beside the skating foot for the turn and stays on the same side of the
+  // body throughout a one-foot turn: behind it when the turn starts forward, in front of it (over
+  // the tracing) when it starts backward. Before the turn that is along the tracing already skated;
+  // after it, ahead along the new edge. A step puts it down on the other side.
   const ease = smooth(Math.abs(L - mid) / 70);
-  const back = posAt(path, L - 34 * ease).p;
+  const ahead = turned && !path.twoFeet;
+  const back = posAt(path, L + (ahead ? 34 : -34) * ease).p;
   // A left foot is on the skater's left. Counter-clockwise variants are drawn mirrored, which swaps sides.
   const side = (freeFoot === 'L' ? 1 : -1) * (cw ? 1 : -1);
-  const width = path.twoFeet ? 6 + 6 * ease : 12;
+  // Held in close: a little to its own side going forward, nearly over the tracing going backward.
+  const width = path.twoFeet ? 6 + 6 * ease : dir === 'F' ? 12 : 7;
   const rad = (facing * Math.PI) / 180;
   const freeX = back[0] + Math.sin(rad) * width * side;
   const freeY = back[1] - Math.cos(rad) * width * side;

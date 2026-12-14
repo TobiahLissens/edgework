@@ -166,18 +166,20 @@ const TOE_VAULT = P(4, [-6, 0, 0, 1], [10, -6, 30, 0.8], [60, 20, 45, 60], [60, 
 
 const SAL_E1 = P(20, [10, 0, 40, 0], [-32, 18, 0, 0.9], [50, 45, 10, 0], [55, 50, 10, 0]);
 const SAL_E2 = P(26, [18, 0, 62, 0], [8, 48, 12, 0.8], [20, 35, 10, 0], [20, 35, 10, 0]);
-const SAL_UP = P(2, [0, 0, 6, 0.45], [48, 14, 25, 0.8], [80, 20, 35, 40], [80, 20, 35, 40]);
+// Takeoff of the edge jumps: the "h". Takeoff leg straight and pointed, free thigh lifted to
+// about level with the knee bent so the shin hangs straight down.
+const SAL_UP = P(2, [0, 0, 4, 0.5], [84, 10, 84, 0.8], [80, 20, 35, 40], [80, 20, 35, 40]);
 
 const LOOP_E1 = P(15, [30, -12, 36, 0.6], [20, 0, 52, 0], [58, 32, 10, 0], [20, 45, 10, 0]);
 const LOOP_E2 = P(18, [36, -12, 44, 0.6], [30, 0, 72, 0], [45, 22, 40, 30], [45, 22, 40, 30]);
-const LOOP_UP = P(2, [20, -14, 32, 0.8], [0, 0, 2, 0.45], ARMS_TIGHT, ARMS_TIGHT);
+const LOOP_UP = P(2, [78, -12, 80, 0.8], [0, 0, 2, 0.5], ARMS_TIGHT, ARMS_TIGHT);
 
 const AXEL_E1 = P(14, [10, 0, 36, 0], [-36, 10, 0, 0.9], [-22, 32, 10, 0], [32, 32, 10, 0]);
 const AXEL_E2 = P(20, [16, 0, 52, 0], [-16, 6, 22, 0.8], [-32, 30, 10, 0], [-32, 30, 10, 0]);
-const AXEL_UP = P(-4, [-6, 0, 6, 0.45], [72, 6, 72, 0.8], [100, 18, 22, 0], [100, 18, 22, 0]);
+const AXEL_UP = P(-4, [-6, 0, 4, 0.5], [88, 6, 88, 0.8], [100, 18, 22, 0], [100, 18, 22, 0]);
 
 const EU_E1 = P(18, [-22, 12, 0, 0.9], [16, 0, 46, 0], [40, 55, 10, 0], [40, 55, 10, 0]);
-const EU_UP = P(2, [30, 0, 30, 0.8], [0, 0, 2, 0.45], [70, 20, 40, 50], [70, 20, 40, 50]);
+const EU_UP = P(2, [80, 0, 80, 0.8], [0, 0, 2, 0.5], [70, 20, 40, 50], [70, 20, 40, 50]);
 
 // Spins, on the left foot (forward spin).
 const SP_ENTRY = P(12, [8, 0, 35, 0], [-36, 15, 0, 1], [-12, 40, 10, 0], [50, 40, 10, 0]);
@@ -235,7 +237,7 @@ export function labelAt(tl: Timeline, t: number): Label | undefined {
  * Integrates rotation and travel, then lifts the figure onto the ice.
  * `turn` gives the total rotation wanted, from the rotation as planned.
  */
-function build(keys: Key[], yaw0: number, turn: (raw: number) => number, halves: boolean): Timeline {
+function build(keys: Key[], yaw0: number, turn: (raw: number) => number, halves: boolean, profileAt?: number): Timeline {
   const duration = keys[keys.length - 1].t;
   const n = Math.ceil(duration * FPS) + 1;
   const dt = duration / (n - 1);
@@ -255,6 +257,16 @@ function build(keys: Key[], yaw0: number, turn: (raw: number) => number, halves:
   }
   for (const k of keys) if (k.count) countFrom = k.t;
 
+  // Seen side on at `profileAt`: the rotation before it is scaled so the body faces along the
+  // direction of travel there (the takeoff of a jump, so its leg shapes read).
+  if (profileAt !== undefined) {
+    const m = Math.min(n - 1, Math.round(profileAt / dt));
+    let before = 0;
+    for (let j = 1; j <= m; j++) before += w[j] * dt;
+    const target = Math.round((yaw0 + before) / 180) * 180 - yaw0;
+    const s = Math.abs(before) > 1 ? target / before : 1;
+    for (let j = 1; j <= m; j++) { w[j] *= s; flex[j] = 0; }
+  }
   // Stretch the flexible rotation so the element ends where it should.
   let fixed = 0, flexSum = 0;
   for (let j = 1; j < n; j++) (flex[j] ? (flexSum += w[j] * dt) : (fixed += w[j] * dt));
@@ -335,7 +347,9 @@ export function jumpTimeline(jump: FigureJump, airRevs: number): Timeline {
   const fl = (p: Pose) => (lf === 'R' ? p : swap(p));
   // The takeoff key is the last moment on the ice; the flight starts just after it.
   const lift = t + 0.06, land = lift + T;
-  keys.push({ t: lift, pose: lerpPose(keys[keys.length - 1].pose, fl(AIR), 0.6), w: peak * 0.9, v: 1.9, g: null, flex: true, count: true, label: { key: 'fig.air' } });
+  const takeoff = t;
+  // Edge jumps hold the "h" for a moment after leaving the ice; toe jumps pull in at once.
+  keys.push({ t: lift, pose: lerpPose(keys[keys.length - 1].pose, fl(AIR), j.pick ? 0.6 : 0.2), w: peak * 0.9, v: 1.9, g: null, flex: true, count: true, label: { key: 'fig.air' } });
   keys.push({ t: lift + 0.22 * T, pose: fl(AIR), w: peak, v: 1.9, g: null, flex: true });
   keys.push({ t: lift + 0.78 * T, pose: fl(AIR), w: peak, v: 1.9, g: null, flex: true });
   keys.push({ t: lift + 0.93 * T, pose: fl(OPENING), w: peak * 0.6, v: 1.9, g: null, flex: true });
@@ -344,7 +358,7 @@ export function jumpTimeline(jump: FigureJump, airRevs: number): Timeline {
   keys.push({ t: land + 1.05, pose: fl(GLIDE), w: 0, v: 1.5, g: lf });
   keys.push({ t: land + 1.6, pose: fl(GLIDE), w: 0, v: 1.3, g: lf });
   const yaw0 = j.forward ? 0 : 180;
-  return build(keys, yaw0, () => airRevs * 360, true);
+  return build(keys, yaw0, () => airRevs * 360, true, takeoff);
 }
 
 export function spinTimeline(position: SpinPos, flying: boolean, changeFoot: boolean): Timeline {
@@ -405,9 +419,18 @@ export type FigureTurn = 'three' | 'bracket' | 'rocker' | 'counter' | 'twizzle' 
 // Turn poses skate on the right foot; swap() puts them on the left.
 const TU_ENTRY = P(14, [-42, 10, 6, 1], [8, 0, 30, 0], [30, 62, 12, 0], [22, 66, 12, 0]);
 const TU_PREP = P(18, [-12, 6, 32, 0.9], [12, 0, 44, 0], [58, 34, 14, 10], [-22, 44, 10, 0]);
-const TU_RISE = P(6, [12, 4, 52, 0.8], [2, 0, 16, 0], [34, 30, 34, 30], [34, 30, 34, 30]);
+// Forward turns rock onto the front of the blade (not the pick); back turns go over the heel.
+const TU_RISE = P(6, [12, 4, 52, 0.8], [2, 0, 16, 0.3], [34, 30, 34, 30], [34, 30, 34, 30]);
 const TU_CHECK = P(16, [-38, 10, 10, 1], [10, 0, 38, 0], [-18, 46, 10, 0], [56, 36, 14, 10]);
-const TW_SPIN = P(2, [40, 6, 92, 0.8], [0, 0, 10, 0], ARMS_TIGHT, ARMS_TIGHT);
+// Back entries: the free foot is held in front of the skating foot, a little across it, before,
+// during and after the turn; it is not swung open to start the turn.
+const TUB_ENTRY = P(6, [34, -8, 22, 0.9], [6, 0, 30, 0], [30, 62, 12, 0], [22, 66, 12, 0]);
+const TUB_PREP = P(10, [22, -10, 30, 0.9], [10, 0, 46, 0], [58, 34, 14, 10], [-22, 44, 10, 0]);
+const TUB_RISE = P(2, [14, -8, 24, 0.8], [-2, 0, 14, 0], [34, 30, 34, 30], [34, 30, 34, 30]);
+const TUB_CHECK = P(10, [30, -6, 12, 1], [10, 0, 38, 0], [-18, 46, 10, 0], [56, 36, 14, 10]);
+const TUB_GLIDE = P(12, [38, -4, 4, 1], [6, 0, 26, 0], ARMS_OUT, ARMS_OUT);
+// The free foot drawn in next to the skating foot, thighs together, as coaches teach it.
+const TW_SPIN = P(2, [6, -2, 26, 0.8], [0, 0, 10, 0.2], ARMS_TIGHT, ARMS_TIGHT);
 const LP_COIL = P(26, [22, 4, 82, 0.8], [16, 0, 56, 0], [40, 26, 48, 50], [40, 26, 48, 50]);
 
 /** Turns that go round once the way the skater curves; brackets and counters turn against the curve. */
@@ -434,40 +457,44 @@ export function turnSense(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge: 'O
 export function turnTimeline(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge: 'O' | 'I', revs = 3): Timeline {
   const f = (p: Pose) => (foot === 'R' ? p : swap(p));
   const code = foot + dir + edge;
+  const back = dir === 'B';
+  const ENTRY = back ? TUB_ENTRY : TU_ENTRY, PREP = back ? TUB_PREP : TU_PREP;
+  const RISE = back ? TUB_RISE : TU_RISE, CHECK = back ? TUB_CHECK : TU_CHECK;
+  const OUT = back ? TUB_GLIDE : GLIDE;
   const keys: Key[] = [];
-  keys.push({ t: 0, pose: f(TU_ENTRY), w: 0, v: 1.5, g: foot, label: { key: 'fig.entry', edge: code } });
-  keys.push({ t: 0.8, pose: f(TU_PREP), w: 15, v: 1.4, g: foot, label: { key: 'fig.prep' } });
+  keys.push({ t: 0, pose: f(ENTRY), w: 0, v: 1.5, g: foot, label: { key: 'fig.entry', edge: code } });
+  keys.push({ t: 0.8, pose: f(PREP), w: 15, v: 1.4, g: foot, label: { key: 'fig.prep' } });
   let want: number;
   let exitCode = code;
   if (kind === 'twizzle') {
     const per = 0.36;
-    keys.push({ t: 1.05, pose: lerpPose(f(TU_PREP), f(TW_SPIN), 0.5), w: 400, v: 1.3, g: foot, flex: true, count: true, label: { key: 'fig.turn' } });
+    keys.push({ t: 1.05, pose: lerpPose(f(PREP), f(TW_SPIN), 0.5), w: 400, v: 1.3, g: foot, flex: true, count: true, label: { key: 'fig.turn' } });
     keys.push({ t: 1.25, pose: f(TW_SPIN), w: 1000, v: 1.2, g: foot, flex: true });
     const end = 1.25 + revs * per - 0.2;
     keys.push({ t: end, pose: f(TW_SPIN), w: 1000, v: 1.1, g: foot, flex: true });
-    keys.push({ t: end + 0.2, pose: f(TU_CHECK), w: 60, v: 1.1, g: foot, label: { key: 'fig.exit', edge: code } });
-    keys.push({ t: end + 0.9, pose: f(GLIDE), w: 0, v: 1.1, g: foot });
-    keys.push({ t: end + 1.5, pose: f(GLIDE), w: 0, v: 1, g: foot });
+    keys.push({ t: end + 0.2, pose: f(CHECK), w: 60, v: 1.1, g: foot, label: { key: 'fig.exit', edge: code } });
+    keys.push({ t: end + 0.9, pose: f(OUT), w: 0, v: 1.1, g: foot });
+    keys.push({ t: end + 1.5, pose: f(OUT), w: 0, v: 1, g: foot });
     want = revs * 360;
   } else if (kind === 'loop') {
     keys.push({ t: 1.05, pose: f(LP_COIL), w: 160, v: 1.0, g: foot, flex: true, count: true, label: { key: 'fig.turn' } });
     keys.push({ t: 1.45, pose: f(LP_COIL), w: 520, v: 0.8, g: foot, flex: true });
-    keys.push({ t: 1.85, pose: lerpPose(f(LP_COIL), f(TU_CHECK), 0.4), w: 260, v: 0.9, g: foot, flex: true });
-    keys.push({ t: 2.05, pose: f(TU_CHECK), w: 30, v: 1.1, g: foot, label: { key: 'fig.exit', edge: code } });
-    keys.push({ t: 2.75, pose: f(GLIDE), w: 0, v: 1.1, g: foot });
-    keys.push({ t: 3.3, pose: f(GLIDE), w: 0, v: 1, g: foot });
+    keys.push({ t: 1.85, pose: lerpPose(f(LP_COIL), f(CHECK), 0.4), w: 260, v: 0.9, g: foot, flex: true });
+    keys.push({ t: 2.05, pose: f(CHECK), w: 30, v: 1.1, g: foot, label: { key: 'fig.exit', edge: code } });
+    keys.push({ t: 2.75, pose: f(OUT), w: 0, v: 1.1, g: foot });
+    keys.push({ t: 3.3, pose: f(OUT), w: 0, v: 1, g: foot });
     want = 360;
   } else {
     // The half turn takes about a quarter of a second on the ice.
-    keys.push({ t: 1.1, pose: lerpPose(f(TU_PREP), f(TU_RISE), 0.6), w: 90, v: 1.3, g: foot, flex: true, label: { key: 'fig.turn' } });
-    keys.push({ t: 1.24, pose: f(TU_RISE), w: 760, v: 1.2, g: foot, flex: true });
-    keys.push({ t: 1.38, pose: lerpPose(f(TU_RISE), f(TU_CHECK), 0.5), w: 200, v: 1.2, g: foot, flex: true });
+    keys.push({ t: 1.1, pose: lerpPose(f(PREP), f(RISE), 0.6), w: 90, v: 1.3, g: foot, flex: true, label: { key: 'fig.turn' } });
+    keys.push({ t: 1.24, pose: f(RISE), w: 760, v: 1.2, g: foot, flex: true });
+    keys.push({ t: 1.38, pose: lerpPose(f(RISE), f(CHECK), 0.5), w: 200, v: 1.2, g: foot, flex: true });
     const xDir = dir === 'F' ? 'B' : 'F';
     const xEdge = kind === 'three' || kind === 'bracket' ? (edge === 'O' ? 'I' : 'O') : edge;
     exitCode = foot + xDir + xEdge;
-    keys.push({ t: 1.55, pose: f(TU_CHECK), w: 20, v: 1.2, g: foot, label: { key: 'fig.exit', edge: exitCode } });
-    keys.push({ t: 2.3, pose: f(GLIDE), w: 0, v: 1.1, g: foot });
-    keys.push({ t: 2.9, pose: f(GLIDE), w: 0, v: 1, g: foot });
+    keys.push({ t: 1.55, pose: f(CHECK), w: 20, v: 1.2, g: foot, label: { key: 'fig.exit', edge: exitCode } });
+    keys.push({ t: 2.3, pose: f(OUT), w: 0, v: 1.1, g: foot });
+    keys.push({ t: 2.9, pose: f(OUT), w: 0, v: 1, g: foot });
     want = 180;
   }
   return build(keys, dir === 'F' ? 0 : 180, () => want, false);
