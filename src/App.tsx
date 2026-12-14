@@ -15,6 +15,8 @@ import { Library } from './pages/programs/Library';
 import { ProgramEditor } from './pages/programs/Editor';
 import { ProgramSheet } from './pages/programs/Sheet';
 import { Games } from './pages/Games';
+import { JudgeStart } from './pages/judge/JudgeStart';
+import { JudgeGame } from './pages/judge/JudgeGame';
 import { Quiz } from './pages/Quiz';
 import { Results } from './pages/Results';
 import { Settings } from './pages/Settings';
@@ -46,6 +48,8 @@ function pages(lang: Lang) {
       <Route path="programs/:id/sheet" element={<ProgramSheet />} />
       <Route path="programs/:id/:view?" element={<ProgramEditor />} />
       <Route path="games" element={<Games />} />
+      <Route path="games/judge" element={<JudgeStart />} />
+      <Route path="games/judge/:key" element={<JudgeGame />} />
       <Route path="scale-of-values" element={<ScaleOfValues />} />
       <Route path="codes" element={<Codes />} />
       <Route path="play/:game" element={<Quiz />} />

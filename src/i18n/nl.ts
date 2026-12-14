@@ -1,9 +1,11 @@
 import type { en } from './en';
 
+import { judgeNl } from './judge';
 import { plannerNl } from './planner';
 
 export const nl: Record<keyof typeof en, string> = {
   ...plannerNl,
+  ...judgeNl,
   'nav.glossary': 'Woordenlijst',
   'nav.calculator': 'Mijn programma\'s',
   'nav.games': 'Spellen',

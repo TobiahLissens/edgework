@@ -46,14 +46,28 @@ export function Games() {
             </Link>
           );
         })}
+        <Link to={to('/games/judge/')} className="card game-card" style={{ '--accent': 'var(--gold)' } as CSSProperties}>
+          <div className="game-art">
+            <span className="game-mark" aria-hidden="true">+3</span>
+            <GameArt game="goe" />
+          </div>
+          <div className="game-body">
+            <h3>{t('jg.title')}</h3>
+            <p className="muted">{t('jg.card')}</p>
+            <div className="game-foot">
+              <span />
+              <span className="game-play">{t('games.play')}<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></span>
+            </div>
+          </div>
+        </Link>
       </div>
       <section className="stack">
         <h2 className="h2">{t('games.later')}</h2>
         <div className="later-grid">
-          {(['goe', 'edge', 'builder'] as const).map((k) => (
+          {(['edge', 'builder'] as const).map((k) => (
             <div key={k} className="later-card">
               <GameArt game={k} />
-              <span>{t(`games.${k}.title` as 'games.goe.title')}</span>
+              <span>{t(`games.${k}.title` as 'games.edge.title')}</span>
             </div>
           ))}
         </div>

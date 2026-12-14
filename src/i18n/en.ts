@@ -1,7 +1,9 @@
+import { judgeEn } from './judge';
 import { plannerEn } from './planner';
 
 export const en = {
   ...plannerEn,
+  ...judgeEn,
   // shell
   'nav.glossary': 'Glossary',
   'nav.calculator': 'My programs',

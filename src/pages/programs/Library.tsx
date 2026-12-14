@@ -5,26 +5,12 @@ import type { Category, Segment } from '../../lib/program';
 import { score } from '../../lib/program';
 import { planCode } from '../../lib/protocol';
 import {
-  elementMatches, LIBRARY_DIR, pdfLink, properName, searchPrograms, toSheet,
+  elementMatches, pdfLink, properName, searchPrograms, toSheet,
   type LibEl, type LibIndex, type LibProgram, type LibSeason
 } from '../../lib/library';
 import type { ImportPreload } from './ImportSheet';
+import { clearLibCache, loadLib as load, type Load } from '../../lib/libraryLoad';
 import { KIND_COLOUR, segName } from './shared';
-
-const base = `${import.meta.env.BASE_URL}${LIBRARY_DIR}/`;
-const cache = new Map<string, Promise<unknown>>();
-function load<T>(file: string): Promise<T> {
-  let p = cache.get(file);
-  if (!p) {
-    p = fetch(base + file).then((r) => {
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    });
-    p.catch(() => cache.delete(file));
-    cache.set(file, p);
-  }
-  return p as Promise<T>;
-}
 
 /** A program's address in the page: event, sheet and place. */
 const keyOf = (p: LibProgram) => `${p.ev}.${p.sh}.${p.rank}`;
@@ -32,7 +18,6 @@ const AS_MEANT = { clean: true, fewerRevs: false, levelCap: false, keepGoe: fals
 const colourOf = (code: string) => KIND_COLOUR[score({ code: planCode(code, AS_MEANT), grade: 0 }).kind] ?? 'var(--muted)';
 const PAGE = 40;
 
-type Load<T> = { kind: 'loading' } | { kind: 'error' } | { kind: 'ok'; data: T };
 
 export function Library() {
   const { t, to, lang } = useT();
@@ -118,7 +103,7 @@ export function Library() {
     return (
       <div className="wrap page">{head}
         <p className="error" role="alert">{t('lib.failed')}</p>
-        <button type="button" className="btn ghost" onClick={() => { cache.clear(); setRetry((n) => n + 1); }}>{t('lib.retry')}</button>
+        <button type="button" className="btn ghost" onClick={() => { clearLibCache(); setRetry((n) => n + 1); }}>{t('lib.retry')}</button>
       </div>
     );
   }

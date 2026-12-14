@@ -4,6 +4,7 @@ import { localize } from '../lib/paths';
 import { useT } from '../i18n';
 import { useSettings, type Theme } from '../lib/settings';
 import { resetStats } from '../lib/games';
+import { clearJudgeBest } from './judge/data';
 import { SOV_SOURCE } from '../lib/sov';
 import { Segmented } from '../components/Segmented';
 
@@ -63,7 +64,7 @@ export function Settings() {
           <span className="t">{t('set.reset')}</span>
           <div className="row">
             {cleared && <span className="small muted" role="status">{t('set.resetDone')}</span>}
-            <button type="button" className="btn ghost" onClick={() => { resetStats(); setCleared(true); }}>{t('set.reset')}</button>
+            <button type="button" className="btn ghost" onClick={() => { resetStats(); clearJudgeBest(); setCleared(true); }}>{t('set.reset')}</button>
           </div>
         </div>
         <div className="card set-row" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>

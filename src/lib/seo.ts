@@ -114,6 +114,13 @@ const PAGES: Record<string, { title: L; description: L; noindex?: boolean; kind?
       'Korte spellen die je leren sprongen te herkennen, ISU-afkortingen zoals 3Lz en CCoSp4 te lezen en te weten wat elk element waard is.'
     )
   },
+  '/games/judge/': {
+    title: l('You’re the judge: score a figure skating program against the real judges', 'Jij bent de jury: beoordeel een kunstschaatsprogramma naast de echte jury'),
+    description: l(
+      'Watch a real Grand Prix program, give every element a GOE and call falls, under-rotations and edges, then see how close you were to the nine judges.',
+      'Kijk een echt Grand Prix-programma, geef elk element een GOE en zie vallen, onderrotaties en kanten, en ontdek hoe dicht je bij de negen juryleden zat.'
+    )
+  },
   '/settings/': { title: l('Settings', 'Instellingen'), description: HOME.description, noindex: true },
   '/results/': { title: l('Results', 'Resultaten'), description: HOME.description, noindex: true }
 };
