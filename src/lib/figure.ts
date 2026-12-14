@@ -7,6 +7,7 @@
  * counter-clockwise skater; a clockwise skater is the mirror image.
  */
 import type { SpinPos } from '../data/elements';
+import { freeLeg } from './freeleg';
 
 export type Foot = 'L' | 'R';
 /** Leg: hip pitch (forward from straight down), abduction, knee bend, toe point 0..1. */
@@ -457,10 +458,14 @@ export function turnSense(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge: 'O
 export function turnTimeline(kind: FigureTurn, foot: Foot, dir: 'F' | 'B', edge: 'O' | 'I', revs = 3): Timeline {
   const f = (p: Pose) => (foot === 'R' ? p : swap(p));
   const code = foot + dir + edge;
-  const back = dir === 'B';
-  const ENTRY = back ? TUB_ENTRY : TU_ENTRY, PREP = back ? TUB_PREP : TU_PREP;
-  const RISE = back ? TUB_RISE : TU_RISE, CHECK = back ? TUB_CHECK : TU_CHECK;
-  const OUT = back ? TUB_GLIDE : GLIDE;
+  // Free leg in front of (1) or behind (-1) the body on entry and exit; twizzles and loops keep it
+  // where back or forward skating usually has it.
+  const leg = kind === 'twizzle' || kind === 'loop' ? { entry: dir === 'B' ? 1 : -1, exit: dir === 'B' ? 1 : -1 } : freeLeg(kind, dir, edge);
+  const front = (sd: number) => sd > 0;
+  const ENTRY = leg.entry === 0 ? TU_PREP : front(leg.entry) ? TUB_ENTRY : TU_ENTRY;
+  const PREP = front(leg.entry) ? TUB_PREP : TU_PREP;
+  const RISE = dir === 'B' ? TUB_RISE : TU_RISE;
+  const CHECK = front(leg.exit) ? TUB_CHECK : TU_CHECK, OUT = front(leg.exit) ? TUB_GLIDE : GLIDE;
   const keys: Key[] = [];
   keys.push({ t: 0, pose: f(ENTRY), w: 0, v: 1.5, g: foot, label: { key: 'fig.entry', edge: code } });
   keys.push({ t: 0.8, pose: f(PREP), w: 15, v: 1.4, g: foot, label: { key: 'fig.prep' } });

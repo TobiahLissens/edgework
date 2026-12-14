@@ -396,3 +396,24 @@ describe('jump bonus in the second half', () => {
     expect(halfway('fs', { level: 'junior', category: 'men' })).toBe(105);
   });
 });
+
+describe('free foot in one-foot turns', () => {
+  // Positive: the free foot is in front of the body; negative: behind it.
+  const frontness = (kind: 'three' | 'bracket' | 'rocker' | 'counter', dir: 'F' | 'B', edge: 'O' | 'I', t: number) => {
+    const f = frameAt(buildPath(kind), t, 'R', dir, edge);
+    const r = (f.facing * Math.PI) / 180;
+    return (f.freeX - f.x) * Math.cos(r) + (f.freeY - f.y) * Math.sin(r);
+  };
+  it('holds a forward inside counter free leg in front before and after the turn', () => {
+    expect(frontness('counter', 'F', 'I', 0.15)).toBeGreaterThan(10);
+    expect(frontness('counter', 'F', 'I', 0.85)).toBeGreaterThan(10);
+  });
+  it('keeps a forward outside three free leg behind on both edges', () => {
+    expect(frontness('three', 'F', 'O', 0.15)).toBeLessThan(-10);
+    expect(frontness('three', 'F', 'O', 0.85)).toBeLessThan(-10);
+  });
+  it('extends the free leg to the front after a forward rocker and to the back after a backward one', () => {
+    expect(frontness('rocker', 'F', 'O', 0.85)).toBeGreaterThan(10);
+    expect(frontness('rocker', 'B', 'O', 0.85)).toBeLessThan(-10);
+  });
+});
