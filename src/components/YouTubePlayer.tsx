@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 interface YTPlayer {
   getCurrentTime(): number;
   getPlayerState(): number;
+  getDuration(): number;
   seekTo(s: number, allowSeekAhead: boolean): void;
   playVideo(): void;
   pauseVideo(): void;
@@ -44,6 +45,10 @@ export interface PlayerHandle {
   play(): void;
   pause(): void;
   rate(r: number): void;
+  /** Has the video played to its end? */
+  ended(): boolean;
+  duration(): number;
+  mute(on: boolean): void;
 }
 
 interface Props {
@@ -72,7 +77,10 @@ export const YouTubePlayer = forwardRef<PlayerHandle, Props>(function YouTubePla
     seek: (s) => ready.current && player.current?.seekTo(s, true),
     play: () => ready.current && player.current?.playVideo(),
     pause: () => ready.current && player.current?.pauseVideo(),
-    rate: (r) => ready.current && player.current?.setPlaybackRate(r)
+    rate: (r) => ready.current && player.current?.setPlaybackRate(r),
+    ended: () => ready.current && player.current?.getPlayerState() === 0,
+    duration: () => (ready.current ? player.current?.getDuration() ?? 0 : 0),
+    mute: (on) => ready.current && (on ? player.current?.mute() : player.current?.unMute())
   }), []);
 
   useEffect(() => {

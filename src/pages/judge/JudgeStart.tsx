@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useT } from '../../i18n';
 import type { Category, Segment } from '../../lib/program';
@@ -9,6 +9,7 @@ import { cleanCode, isTimed, sheetKey } from '../../lib/judge';
 import { clearLibCache } from '../../lib/libraryLoad';
 import { KIND_COLOUR, segName } from '../programs/shared';
 import { clock, loadJudgeBest, playable, useJudgeables, type Judgeable, type Playable } from './data';
+import { loadResults } from './AutoTime';
 
 const AS_MEANT = { clean: true, fewerRevs: false, levelCap: false, keepGoe: false };
 export const colourOf = (code: string) => KIND_COLOUR[score({ code: planCode(cleanCode(code), AS_MEANT), grade: 0 }).kind] ?? 'var(--muted)';
@@ -247,6 +248,23 @@ function TimingList({ all }: { all: Judgeable[] }) {
   const { t, to } = useT();
   const todo = all.filter((j) => !playable(j));
   const done = all.filter(playable);
+  const [saved, setSaved] = useState(loadResults);
+  const [windows, setWindows] = useState(4);
+  const [copied, setCopied] = useState(false);
+  const segments = [...new Map(all.filter((j) => j.streams.length).map((j) => [sheetKey(j.p), j])).values()];
+  // A segment is read once every replay of it has played to the end.
+  const segDone = (k: string) => {
+    const ids = segments.find((j) => sheetKey(j.p) === k)?.streams.map((s) => s.id) ?? [];
+    return ids.length > 0 && ids.every((id) => saved.some((r) => r.id === id && r.done));
+  };
+  const open = segments.map((j) => sheetKey(j.p)).filter((k) => !segDone(k));
+  const allLines = saved.flatMap((r) => r.lines).filter((l) => !done.some((j) => l.startsWith(JSON.stringify(j.key) + ':') && !j.video?.auto));
+  // Results from other windows arrive through this device's storage.
+  useEffect(() => {
+    const on = () => setSaved(loadResults());
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, []);
   const row = (j: Judgeable) => (
     <li key={j.key}>
       <Link to={to(`/games/judge/${j.key}/`) + '?time=1'}>{properName(j.p.name)}</Link>
@@ -264,13 +282,48 @@ function TimingList({ all }: { all: Judgeable[] }) {
       <h2 className="h2">{t('jg.at.segments')}</h2>
       <p className="small muted">{t('jg.at.segmentsHint')}</p>
       <ul className="jg-tlist">
-        {[...new Map(all.map((j) => [sheetKey(j.p), j])).values()].map((j) => (
-          <li key={sheetKey(j.p)}>
-            <Link to={to(`/games/judge/auto/${sheetKey(j.p)}/`)}>{j.event.name} · {j.sheet.category && t(('pl.cat.' + j.sheet.category) as 'pl.cat.men')} · {j.sheet.segment && segName(t, j.sheet.segment)}</Link>
-            <span className="small muted"> · {all.filter((x) => sheetKey(x.p) === sheetKey(j.p) && playable(x)).length}/{all.filter((x) => sheetKey(x.p) === sheetKey(j.p)).length}</span>
-          </li>
-        ))}
+        {segments.map((j) => {
+          const k = sheetKey(j.p);
+          const runs = saved.filter((r) => r.seg === k);
+          const found = runs.reduce((a, r) => a + r.found, 0);
+          return (
+            <li key={k}>
+              <Link to={to(`/games/judge/auto/${k}/`)}>{j.event.name} · {j.sheet.category && t(('pl.cat.' + j.sheet.category) as 'pl.cat.men')} · {j.sheet.segment && segName(t, j.sheet.segment)}</Link>
+              <span className="small muted"> · {all.filter((x) => sheetKey(x.p) === k && playable(x)).length}/{all.filter((x) => sheetKey(x.p) === k).length}
+                {runs.length > 0 && ' · ' + t(segDone(k) ? 'jg.at.readDone' : 'jg.at.readSome', { n: found })}</span>
+            </li>
+          );
+        })}
       </ul>
+
+      <h2 className="h2">{t('jg.at.parallel')}</h2>
+      <p className="small muted">{t('jg.at.parallelHint')}</p>
+      <div className="row" style={{ gap: 8 }}>
+        {[1, 2, 3, 4, 6].map((n) => <button key={n} type="button" className="chip" aria-pressed={windows === n} onClick={() => setWindows(n)}>{n}</button>)}
+      </div>
+      <ul className="jg-tlist">
+        {Array.from({ length: windows }, (_, w) => {
+          const mine = open.filter((_, i) => i % windows === w);
+          if (!mine.length) return null;
+          const [head, ...rest] = mine;
+          return (
+            <li key={w}>
+              <a href={to(`/games/judge/auto/${head}/`) + `?go=1${rest.length ? '&queue=' + rest.join(',') : ''}`} target="_blank" rel="noopener">{t('jg.at.window', { n: w + 1 })}</a>
+              <span className="small muted"> · {t('jg.at.segCount', { n: mine.length })}</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <h2 className="h2">{t('jg.at.collected', { n: allLines.length })}</h2>
+      <p className="small muted">{t('jg.at.collectedHint')}</p>
+      <textarea className="jg-json mono" readOnly value={allLines.join(',\n')} rows={6} aria-label="JSON" />
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn ghost" disabled={!allLines.length} onClick={() => navigator.clipboard?.writeText(allLines.join(',\n')).then(() => setCopied(true))}>
+          {copied ? t('jg.tt.copied') : t('jg.tt.copy')}
+        </button>
+        <button type="button" className="btn ghost" onClick={() => setSaved(loadResults())}>{t('jg.at.refresh')}</button>
+      </div>
       <h2 className="h2">{t('jg.at.byProgram')}</h2>
       <ol className="jg-tlist">{todo.map(row)}</ol>
       {done.length > 0 && <><h2 className="h2">{t('jg.tt.listDone')}</h2><ol className="jg-tlist">{done.map(row)}</ol></>}
