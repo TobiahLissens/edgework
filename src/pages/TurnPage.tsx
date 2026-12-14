@@ -27,8 +27,8 @@ export function VariantPickers({ foot, dir, edge, setFoot, setDir, setEdge, foot
   );
 }
 
-/** The side-view figure for turns is hidden for now; flip to show it again. */
-const SHOW_TURN_FIGURE = false;
+/** The side-view figure for turns; set to false to hide it. */
+const SHOW_TURN_FIGURE = true;
 
 const RULES = {
   three: { edge: 'turn.edgeChanges', rot: 'turn.with', circle: 'turn.same' },

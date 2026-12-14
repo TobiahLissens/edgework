@@ -428,8 +428,8 @@ const TU_CHECK = P(16, [-38, 10, 10, 1], [10, 0, 38, 0], [-18, 46, 10, 0], [56, 
 const TUB_ENTRY = P(6, [34, -8, 22, 0.9], [6, 0, 30, 0], [30, 62, 12, 0], [22, 66, 12, 0]);
 const TUB_PREP = P(10, [22, -10, 30, 0.9], [10, 0, 46, 0], [58, 34, 14, 10], [-22, 44, 10, 0]);
 const TUB_RISE = P(2, [14, -8, 24, 0.8], [-2, 0, 14, 0], [34, 30, 34, 30], [34, 30, 34, 30]);
-const TUB_CHECK = P(10, [30, -6, 12, 1], [10, 0, 38, 0], [-18, 46, 10, 0], [56, 36, 14, 10]);
-const TUB_GLIDE = P(12, [38, -4, 4, 1], [6, 0, 26, 0], ARMS_OUT, ARMS_OUT);
+const TUB_CHECK = P(10, [38, -6, 14, 1], [10, 0, 38, 0], [-18, 46, 10, 0], [56, 36, 14, 10]);
+const TUB_GLIDE = P(12, [50, -4, 6, 1], [6, 0, 26, 0], ARMS_OUT, ARMS_OUT);
 // The free foot drawn in next to the skating foot, thighs together, as coaches teach it.
 const TW_SPIN = P(2, [6, -2, 26, 0.8], [0, 0, 10, 0.2], ARMS_TIGHT, ARMS_TIGHT);
 const LP_COIL = P(26, [22, 4, 82, 0.8], [16, 0, 56, 0], [40, 26, 48, 50], [40, 26, 48, 50]);
