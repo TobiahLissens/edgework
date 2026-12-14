@@ -153,7 +153,8 @@ export function pageMeta(pathname: string, site = ''): PageMeta {
       path,
       lang,
       jsonLd: [
-        { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: url('/'), inLanguage: lang, description: tl(HOME.description) },
+        { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: url('/'), inLanguage: lang, description: tl(HOME.description), publisher: { '@id': site + '/#org' } },
+        { '@context': 'https://schema.org', '@type': 'Organization', '@id': site + '/#org', name: BRAND, url: site + '/', logo: site + '/icon-512.png' },
         {
           '@context': 'https://schema.org',
           '@type': 'DefinedTermSet',
@@ -256,6 +257,13 @@ export function alternates(path: string, site: string): Record<Lang | 'x-default
   return { en: site + path, nl: site + localize(path, 'nl'), 'x-default': site + path };
 }
 
+/** Share image for a page: one per section, made from the app's own animations (public/og/). */
+export function shareImage(path: string): string {
+  const first = path.split('/').filter(Boolean)[0] ?? '';
+  const by: Record<string, string> = { jumps: 'jumps', spins: 'spins', turns: 'turns', steps: 'turns', sequences: 'moves', moves: 'moves', 'grand-prix': 'grand-prix', programs: 'programs' };
+  return `/og/${by[first] ?? 'home'}.jpg`;
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** JSON for a script tag: no "</script>" can close it early. */
 const json = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -274,9 +282,13 @@ export function headHtml(m: PageMeta, site: string): string {
     `<meta property="og:title" content="${esc(m.title)}" />`,
     `<meta property="og:description" content="${esc(m.description)}" />`,
     `<meta property="og:url" content="${self}" />`,
-    `<meta property="og:image" content="${site}/icon-512.png" />`,
+    `<meta property="og:image" content="${site}${shareImage(m.path)}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(m.title)}" />`,
     `<meta property="og:locale" content="${m.lang === 'nl' ? 'nl_NL' : 'en_GB'}" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    `<meta property="og:locale:alternate" content="${m.lang === 'nl' ? 'en_GB' : 'nl_NL'}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
     ...(m.jsonLd ?? []).map((o) => `<script type="application/ld+json">${json(o)}</script>`)
   ];
   return tags.join('\n    ');
@@ -312,4 +324,5 @@ export function applyHead(m: PageMeta, site: string) {
   set('meta[property="og:title"]', meta('og:title', true), 'content', m.title);
   set('meta[property="og:description"]', meta('og:description', true), 'content', m.description);
   set('meta[property="og:url"]', meta('og:url', true), 'content', self);
+  set('meta[property="og:image"]', meta('og:image', true), 'content', site + shareImage(m.path));
 }

@@ -44,6 +44,28 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Tell Bing, Yandex, Seznam and Naver (IndexNow) that the pages changed, so they recrawl soon.
+  # Google does not use IndexNow; it reads the sitemap. The key is public by design: it only proves
+  # that the site owns the submission, via the key file at the site root.
+  indexnow:
+    needs: deploy
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      KEY: f33f615b28c567e049ef0732189cc640
+    steps:
+      - name: Submit the sitemap's addresses
+        run: |
+          site=$(curl -fsS "${{ needs.deploy.outputs.page_url }}robots.txt" | sed -n 's/^Sitemap: \(.*\)\/sitemap.xml$/\1/p')
+          host=$(echo "$site" | sed -E 's#^https?://([^/]+).*#\1#')
+          curl -fsS "$site/sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//' | head -10000 > urls.txt
+          jq -n --arg host "$host" --arg key "$KEY" --arg loc "$site/$KEY.txt" --rawfile urls urls.txt \
+            '{host: $host, key: $key, keyLocation: $loc, urlList: ($urls | split("\n") | map(select(length > 0)))}' > body.json
+          echo "Submitting $(wc -l < urls.txt) addresses for $host"
+          curl -sS -o /dev/null -w "IndexNow answered %{http_code}\n" -H 'Content-Type: application/json; charset=utf-8' --data @body.json https://api.indexnow.org/indexnow
