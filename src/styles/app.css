@@ -653,3 +653,8 @@ p{margin:0}
   .jg-goes{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 .jg-tlist{margin:0;padding-left:26px;display:grid;gap:6px}
+.jg-auto-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:20px;align-items:start}
+.jg-auto .el-head{margin-bottom:12px}
+.jg-auto .hero-title{font-size:36px}
+.jg-shot{width:100%;border-radius:10px;border:1px solid var(--line2);background:var(--raised);cursor:crosshair;touch-action:none;min-height:40px}
+.jg-preview{height:40px;border:1px solid var(--line2);border-radius:6px;background:#fff}

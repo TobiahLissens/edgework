@@ -5,7 +5,7 @@ import type { Category, Segment } from '../../lib/program';
 import { score } from '../../lib/program';
 import { planCode } from '../../lib/protocol';
 import { elementMatches, properName } from '../../lib/library';
-import { cleanCode, isTimed } from '../../lib/judge';
+import { cleanCode, isTimed, sheetKey } from '../../lib/judge';
 import { clearLibCache } from '../../lib/libraryLoad';
 import { KIND_COLOUR, segName } from '../programs/shared';
 import { clock, loadJudgeBest, playable, useJudgeables, type Judgeable, type Playable } from './data';
@@ -261,6 +261,17 @@ function TimingList({ all }: { all: Judgeable[] }) {
         <h1 className="hero-title">{t('jg.tt.list')}</h1>
         <p className="lede">{t('jg.tt.listHint', { todo: todo.length, done: done.length })}</p>
       </div>
+      <h2 className="h2">{t('jg.at.segments')}</h2>
+      <p className="small muted">{t('jg.at.segmentsHint')}</p>
+      <ul className="jg-tlist">
+        {[...new Map(all.map((j) => [sheetKey(j.p), j])).values()].map((j) => (
+          <li key={sheetKey(j.p)}>
+            <Link to={to(`/games/judge/auto/${sheetKey(j.p)}/`)}>{j.event.name} · {j.sheet.category && t(('pl.cat.' + j.sheet.category) as 'pl.cat.men')} · {j.sheet.segment && segName(t, j.sheet.segment)}</Link>
+            <span className="small muted"> · {all.filter((x) => sheetKey(x.p) === sheetKey(j.p) && playable(x)).length}/{all.filter((x) => sheetKey(x.p) === sheetKey(j.p)).length}</span>
+          </li>
+        ))}
+      </ul>
+      <h2 className="h2">{t('jg.at.byProgram')}</h2>
       <ol className="jg-tlist">{todo.map(row)}</ol>
       {done.length > 0 && <><h2 className="h2">{t('jg.tt.listDone')}</h2><ol className="jg-tlist">{done.map(row)}</ol></>}
     </div>

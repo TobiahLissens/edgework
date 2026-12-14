@@ -18,6 +18,8 @@ export interface JudgeVideo {
   end?: number;
   /** Per element, in sheet order: [start, end, when its score appears on screen (score-box videos)]. */
   els?: [number, number, number?][];
+  /** Timed by reading the live score box: element start and end are estimates. */
+  auto?: boolean;
   /** When the video was checked, as an ISO date. */
   checked: string;
 }
