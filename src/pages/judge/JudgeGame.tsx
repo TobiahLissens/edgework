@@ -10,7 +10,7 @@ import {
 import { clearLibCache } from '../../lib/libraryLoad';
 import { YouTubePlayer, type PlayerHandle } from '../../components/YouTubePlayer';
 import { segName } from '../programs/shared';
-import { clock, saveJudgeResult, useJudgeables, type Judgeable } from './data';
+import { clock, playable, saveJudgeResult, useJudgeables, type Judgeable, type Playable } from './data';
 import { colourOf } from './JudgeStart';
 import { TimingTool } from './TimingTool';
 
@@ -34,8 +34,8 @@ export function JudgeGame() {
     );
   }
   const j = all.data.find((x) => x.key === key);
-  if (!j) return <NotFound />;
-  if (params.get('time') === '1') return <TimingTool j={j} />;
+  if (j && params.get('time') === '1') return <TimingTool key={key} j={j} all={all.data} />;
+  if (!j || !playable(j)) return <NotFound />;
   return <Game key={key} j={j} />;
 }
 
@@ -61,11 +61,11 @@ export function GameHead({ j }: { j: Judgeable }) {
 }
 
 /** The video, loaded only when the player asks for it. */
-export function VideoGate({ j, children }: { j: Judgeable; children: (failed: () => void) => React.ReactNode }) {
+export function VideoGate({ id, start, channel, children }: { id: string; start?: number; channel?: string; children: (failed: () => void) => React.ReactNode }) {
   const { t } = useT();
   const [on, setOn] = useState(false);
   const [failed, setFailed] = useState(false);
-  const watch = `https://www.youtube.com/watch?v=${j.video.id}${j.video.start ? `&t=${Math.floor(j.video.start)}s` : ''}`;
+  const watch = `https://www.youtube.com/watch?v=${id}${start ? `&t=${Math.floor(start)}s` : ''}`;
   if (failed) {
     return (
       <div className="video">
@@ -81,19 +81,19 @@ export function VideoGate({ j, children }: { j: Judgeable; children: (failed: ()
           <b>{t('jg.load')}</b>
           <span className="small">{t('jg.consent')}</span>
         </button>
-        <span className="sub">{j.video.channel ? j.video.channel + ' · ' : ''}<a href={watch} target="_blank" rel="noreferrer">{t('jg.watchOn')}</a></span>
+        <span className="sub">{channel ? channel + ' · ' : ''}<a href={watch} target="_blank" rel="noreferrer">{t('jg.watchOn')}</a></span>
       </div>
     );
   }
   return (
     <div className="video">
       {children(() => setFailed(true))}
-      <span className="sub">{j.video.channel ? j.video.channel + ' · ' : ''}<a href={watch} target="_blank" rel="noreferrer">{t('jg.watchOn')}</a></span>
+      <span className="sub">{channel ? channel + ' · ' : ''}<a href={watch} target="_blank" rel="noreferrer">{t('jg.watchOn')}</a></span>
     </div>
   );
 }
 
-function Game({ j }: { j: Judgeable }) {
+function Game({ j }: { j: Playable }) {
   const { t, lang } = useT();
   const els = j.p.els;
   const v: JudgeVideo = j.video;
@@ -116,8 +116,11 @@ function Game({ j }: { j: Judgeable }) {
   state.current = { goe, firstOpen, done };
 
   const onTime = (time: number, playing: boolean) => {
-    if (!timed) return;
     const p = player.current;
+    if (!timed) {
+      if (v.end !== undefined && playing && time >= v.end) { p?.pause(); setDone(true); }
+      return;
+    }
     const { firstOpen: u } = state.current;
     const limit = u >= 0 ? pauseAt(v, u) : undefined;
     if (limit !== undefined && time > limit + 0.75) {
@@ -197,7 +200,7 @@ function Game({ j }: { j: Judgeable }) {
 
   if (result) return <Results j={j} r={result} again={again} topRef={top} />;
 
-  const note = !timed ? t('jg.untimedNote') : v.box === false ? t('jg.cleanNote') : t('jg.timedNote');
+  const note = !timed ? (v.end !== undefined ? t('jg.partNote') : t('jg.untimedNote')) : v.box === false ? t('jg.cleanNote') : t('jg.timedNote');
   const status = done ? t('jg.finished') : waiting !== null && goe[waiting] === null
     ? t('jg.paused', { code: cleanCode(els[waiting][0]) })
     : waiting !== null ? t('jg.marked', { code: cleanCode(els[waiting][0]) }) : '';
@@ -207,7 +210,7 @@ function Game({ j }: { j: Judgeable }) {
       <GameHead j={j} />
       <div className="jg-bench">
         <div className="stack jg-watch">
-          <VideoGate j={j}>
+          <VideoGate id={v.id} start={v.start} channel={v.channel}>
             {(failed) => <YouTubePlayer ref={player} id={v.id} title={properName(j.p.name)} start={v.start} onTime={onTime} onError={failed} />}
           </VideoGate>
           <p className={'small jg-note' + (timed ? '' : ' warn')}>{note}</p>
@@ -283,7 +286,7 @@ function Game({ j }: { j: Judgeable }) {
   );
 }
 
-function Results({ j, r, again, topRef }: { j: Judgeable; r: JudgeResult; again: () => void; topRef: React.RefObject<HTMLDivElement | null> }) {
+function Results({ j, r, again, topRef }: { j: Playable; r: JudgeResult; again: () => void; topRef: React.RefObject<HTMLDivElement | null> }) {
   const { t, to } = useT();
   const els = j.p.els;
   const callsTotal = r.calls.hit + r.calls.miss;

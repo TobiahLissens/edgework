@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react';
 import type { LibEvent, LibProgram, LibSeason, LibSheet } from '../../lib/library';
-import { programKey, videoFor, type JudgeVideo, type Persona, type VideoDb } from '../../lib/judge';
+import { isPlayable, programKey, streamsFor, videoFor, type JudgeVideo, type Persona, type StreamVideo, type VideoDb } from '../../lib/judge';
 import { loadLib, seasonOfEvent, type Load } from '../../lib/libraryLoad';
 
-/** A program that has a checked video, with what the pages show about it. */
+/** A program with an official replay: playable once `video` knows where the skater starts. */
 export interface Judgeable {
   key: string;
   p: LibProgram;
   event: LibEvent;
   sheet: LibSheet;
-  video: JudgeVideo;
+  video?: JudgeVideo;
+  streams: StreamVideo[];
   season: string;
 }
+export type Playable = Judgeable & { video: JudgeVideo };
+export const playable = (j: Judgeable): j is Playable => isPlayable(j.video);
 
-/** Every program in videos.json whose sheet is in the library and whose skater matches. */
+/** Every program that videos.json has a replay for, timed or not. */
 export function useJudgeables(retry = 0): Load<Judgeable[]> {
   const [state, setState] = useState<Load<Judgeable[]>>({ kind: 'loading' });
   useEffect(() => {
@@ -21,7 +24,8 @@ export function useJudgeables(retry = 0): Load<Judgeable[]> {
     setState({ kind: 'loading' });
     (async () => {
       const db = await loadLib<VideoDb>('videos.json');
-      const seasons = [...new Set(Object.keys(db.videos).map((k) => seasonOfEvent(k.split('.')[0])).filter((s): s is string => !!s))];
+      const keys = [...Object.keys(db.videos), ...Object.keys(db.streams ?? {})];
+      const seasons = [...new Set(keys.map((k) => seasonOfEvent(k.split('.')[0])).filter((s): s is string => !!s))];
       const loaded = await Promise.all(seasons.map((s) => loadLib<LibSeason>(`${s}.json`).catch(() => null)));
       const out: Judgeable[] = [];
       for (const s of loaded) {
@@ -29,9 +33,10 @@ export function useJudgeables(retry = 0): Load<Judgeable[]> {
         const events = new Map(s.events.map((e) => [e.id, e]));
         for (const p of s.programs) {
           const video = videoFor(db, p);
+          const streams = streamsFor(db, p);
           const event = events.get(p.ev);
           const sheet = event?.sheets[p.sh];
-          if (video && event && sheet && p.els.length) out.push({ key: programKey(p), p, event, sheet, video, season: s.season });
+          if ((video || streams.length) && event && sheet && p.els.length) out.push({ key: programKey(p), p, event, sheet, video, streams, season: s.season });
         }
       }
       return out;
@@ -57,5 +62,8 @@ export function saveJudgeResult(key: string, r: { closeness: number; persona: Pe
 
 export const clearJudgeBest = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
 
-/** 83 -> "1:23". */
-export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** 83 -> "1:23", 6336 -> "1:45:36". */
+export const clock = (s: number) => {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(Math.floor(s % 60)).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};

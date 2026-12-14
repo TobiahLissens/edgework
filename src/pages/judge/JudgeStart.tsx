@@ -8,7 +8,7 @@ import { elementMatches, properName } from '../../lib/library';
 import { cleanCode, isTimed } from '../../lib/judge';
 import { clearLibCache } from '../../lib/libraryLoad';
 import { KIND_COLOUR, segName } from '../programs/shared';
-import { loadJudgeBest, useJudgeables, type Judgeable } from './data';
+import { clock, loadJudgeBest, playable, useJudgeables, type Judgeable, type Playable } from './data';
 
 const AS_MEANT = { clean: true, fewerRevs: false, levelCap: false, keepGoe: false };
 export const colourOf = (code: string) => KIND_COLOUR[score({ code: planCode(cleanCode(code), AS_MEANT), grade: 0 }).kind] ?? 'var(--muted)';
@@ -45,7 +45,8 @@ export function JudgeStart() {
 
   const q = params.get('q') ?? '';
   const [draft, setDraft] = useState(q);
-  const list = all.kind === 'ok' ? all.data : [];
+  const list: Playable[] = all.kind === 'ok' ? all.data.filter(playable) : [];
+  if (params.get('timing') === '1' && all.kind === 'ok') return <TimingList all={all.data} />;
   const seasons = [...new Set(list.map((j) => j.season))].sort().reverse();
   const seasonId = seasons.includes(params.get('season') ?? '') ? params.get('season')! : seasons[0];
   const ev = params.get('event') ?? undefined;
@@ -68,7 +69,7 @@ export function JudgeStart() {
   const where = (j: Judgeable) =>
     [j.event.name, j.sheet.category && t(('pl.cat.' + j.sheet.category) as 'pl.cat.men'), j.sheet.segment && segName(t, j.sheet.segment)].filter(Boolean).join(' · ');
   const go = (j: Judgeable) => to(`/games/judge/${j.key}/`);
-  const videoKind = (j: Judgeable) => (j.video.box === false ? t('jg.clean') : t('jg.box')) + ' · ' + (isTimed(j.video, j.p.els.length) ? t('jg.timed') : t('jg.untimed'));
+  const videoKind = (j: Playable) => (j.video.box === false ? t('jg.clean') : t('jg.box')) + ' · ' + (isTimed(j.video, j.p.els.length) ? t('jg.timed') : t('jg.untimed'));
 
   const chip = (k: string, value: string | undefined, label: string) => (
     <button key={k + label} type="button" className="chip lib-chip" aria-pressed={params.get(k) === (value ?? null) || (!value && !params.get(k))} onClick={() => set({ [k]: value, p: undefined })}>{label}</button>
@@ -80,7 +81,7 @@ export function JudgeStart() {
     </span>
   );
 
-  const summary = (j: Judgeable, big: boolean) => (
+  const summary = (j: Playable, big: boolean) => (
     <div className="stack" style={{ gap: 6 }}>
       <span className="prog-kind">{where(j)}</span>
       <h2 className={big ? 'lib-name' : 'h2'} style={{ margin: 0 }}>{properName(j.p.name)} <span className="muted" style={{ fontSize: big ? 18 : 15 }}>{j.p.nat}</span></h2>
@@ -237,6 +238,31 @@ export function JudgeStart() {
           </div>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** For whoever times the videos: every program with a replay, untimed first, each linking to the timing tool. */
+function TimingList({ all }: { all: Judgeable[] }) {
+  const { t, to } = useT();
+  const todo = all.filter((j) => !playable(j));
+  const done = all.filter(playable);
+  const row = (j: Judgeable) => (
+    <li key={j.key}>
+      <Link to={to(`/games/judge/${j.key}/`) + '?time=1'}>{properName(j.p.name)}</Link>
+      <span className="small muted"> · {j.event.name} · {j.sheet.category && t(('pl.cat.' + j.sheet.category) as 'pl.cat.men')} · {j.sheet.segment && segName(t, j.sheet.segment)}
+        {j.video?.start !== undefined && ` · ${clock(j.video.start)}–${j.video.end !== undefined ? clock(j.video.end) : '?'}${isTimed(j.video, j.p.els.length) ? ' · ' + t('jg.timed') : ''}`}</span>
+    </li>
+  );
+  return (
+    <div className="wrap page stack">
+      <div className="el-head">
+        <span className="kicker">{t('jg.title')}</span>
+        <h1 className="hero-title">{t('jg.tt.list')}</h1>
+        <p className="lede">{t('jg.tt.listHint', { todo: todo.length, done: done.length })}</p>
+      </div>
+      <ol className="jg-tlist">{todo.map(row)}</ol>
+      {done.length > 0 && <><h2 className="h2">{t('jg.tt.listDone')}</h2><ol className="jg-tlist">{done.map(row)}</ol></>}
     </div>
   );
 }

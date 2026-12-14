@@ -7,6 +7,7 @@ interface YTPlayer {
   seekTo(s: number, allowSeekAhead: boolean): void;
   playVideo(): void;
   pauseVideo(): void;
+  setPlaybackRate(r: number): void;
   destroy(): void;
 }
 declare global {
@@ -40,6 +41,7 @@ export interface PlayerHandle {
   seek(s: number): void;
   play(): void;
   pause(): void;
+  rate(r: number): void;
 }
 
 interface Props {
@@ -64,7 +66,8 @@ export const YouTubePlayer = forwardRef<PlayerHandle, Props>(function YouTubePla
     playing: () => ready.current && player.current?.getPlayerState() === 1,
     seek: (s) => ready.current && player.current?.seekTo(s, true),
     play: () => ready.current && player.current?.playVideo(),
-    pause: () => ready.current && player.current?.pauseVideo()
+    pause: () => ready.current && player.current?.pauseVideo(),
+    rate: (r) => ready.current && player.current?.setPlaybackRate(r)
   }), []);
 
   useEffect(() => {

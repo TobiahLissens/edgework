@@ -76,3 +76,15 @@ describe('judge game', () => {
     expect(pauseAt(v, 1)).toBe(42);
   });
 });
+
+describe('streams', () => {
+  it('finds a segment replay by event and sheet, and needs a start to play', async () => {
+    const { streamsFor, isPlayable } = await import('./judge');
+    const db = { updated: '', streams: { 'gpcan2026.0': [{ id: 'x', title: 't', checked: '' }] }, videos: {} };
+    const p = { ev: 'gpcan2026', sh: 0, rank: 3, name: 'A', nat: '', tot: 0, tes: 0, pcs: 0, ded: 0, els: [] };
+    expect(streamsFor(db, p).map((s) => s.id)).toEqual(['x']);
+    expect(streamsFor(db, { ...p, sh: 1 })).toEqual([]);
+    expect(isPlayable({ id: 'x', name: 'A', checked: '' })).toBe(false);
+    expect(isPlayable({ id: 'x', name: 'A', checked: '', start: 0 })).toBe(true);
+  });
+});

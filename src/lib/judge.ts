@@ -22,7 +22,25 @@ export interface JudgeVideo {
   checked: string;
 }
 
-export interface VideoDb { updated: string; videos: Record<string, JudgeVideo> }
+/** An official replay of a whole segment (or one group of it), keyed in videos.json by the sheet's `${ev}.${sh}`. */
+export interface StreamVideo {
+  id: string;
+  title: string;
+  /** "Group 1" when the segment is split over several videos. */
+  label?: string;
+  checked: string;
+}
+
+/**
+ * `streams`: the official replays per segment. `videos`: per program, which replay and where in it the
+ * skater is. A program is playable once it has a `videos` entry with a start.
+ */
+export interface VideoDb { updated: string; streams?: Record<string, StreamVideo[]>; videos: Record<string, JudgeVideo> }
+
+export const sheetKey = (p: Pick<LibProgram, 'ev' | 'sh'>) => `${p.ev}.${p.sh}`;
+export const streamsFor = (db: VideoDb | null | undefined, p: LibProgram): StreamVideo[] => db?.streams?.[sheetKey(p)] ?? [];
+/** Can the game play this video: does it know where the skater starts? */
+export const isPlayable = (v: JudgeVideo | undefined): v is JudgeVideo => !!v && v.start !== undefined;
 
 export const programKey = (p: Pick<LibProgram, 'ev' | 'sh' | 'rank'>) => `${p.ev}.${p.sh}.${p.rank}`;
 
