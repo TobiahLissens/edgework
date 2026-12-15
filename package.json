@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b && tsc -p tsconfig.scripts.json --noEmit",
-    "library": "tsx scripts/library.ts"
+    "library": "tsx scripts/library.ts",
+    "autotime": "tsx scripts/autotime.ts"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
@@ -19,6 +20,7 @@
     "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
