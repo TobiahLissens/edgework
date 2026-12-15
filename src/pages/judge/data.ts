@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { LibEvent, LibProgram, LibSeason, LibSheet } from '../../lib/library';
-import { isPlayable, programKey, streamsFor, videoFor, type JudgeVideo, type Persona, type StreamVideo, type VideoDb } from '../../lib/judge';
+import { isPlayable, isTimed, programKey, streamsFor, videoFor, type JudgeVideo, type Persona, type StreamVideo, type VideoDb } from '../../lib/judge';
 import { loadLib, seasonOfEvent, type Load } from '../../lib/libraryLoad';
 
-/** A program with an official replay: playable once `video` knows where the skater starts. */
+/** A program with an official replay: playable once `video` has the skate and every element timed. */
 export interface Judgeable {
   key: string;
   p: LibProgram;
@@ -14,7 +14,7 @@ export interface Judgeable {
   season: string;
 }
 export type Playable = Judgeable & { video: JudgeVideo };
-export const playable = (j: Judgeable): j is Playable => isPlayable(j.video);
+export const playable = (j: Judgeable): j is Playable => isPlayable(j.video) && isTimed(j.video, j.p.els.length);
 
 /** Every program that videos.json has a replay for, timed or not. */
 export function useJudgeables(retry = 0): Load<Judgeable[]> {
