@@ -45,10 +45,11 @@ export default defineConfig(({ isSsrBuild }) => ({
             options: { cacheName: 'pdf-reader', expiration: { maxEntries: 6 } }
           },
           {
-            // The competition library: new data shows on the next visit, and it works offline once opened.
+            // The competition library: always the latest when online (new timings and sheets show at once),
+            // the cached copy offline or when the network is slow.
             urlPattern: ({ url }) => /\/library\/[\w-]+\.json$/.test(url.pathname),
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'library', expiration: { maxEntries: 20 } }
+            handler: 'NetworkFirst',
+            options: { cacheName: 'library', networkTimeoutSeconds: 4, expiration: { maxEntries: 20 } }
           },
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
