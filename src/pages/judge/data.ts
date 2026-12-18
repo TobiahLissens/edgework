@@ -62,6 +62,27 @@ export function saveJudgeResult(key: string, r: { closeness: number; persona: Pe
 
 export const clearJudgeBest = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
 
+/** A player's note that an element's timing looked wrong, kept on this device until they send it. */
+export type ReportKind = 'early' | 'late' | 'other';
+export interface TimingReport { key: string; id: string; el: number; code: string; kind: ReportKind; at: number; pause?: number; on: string }
+const REPORTS = 'edgework.judge.reports';
+
+export function loadReports(): TimingReport[] {
+  try { return JSON.parse(localStorage.getItem(REPORTS) ?? '[]'); } catch { return []; }
+}
+
+/** One report per element: a newer one replaces it. */
+export function addReport(r: TimingReport) {
+  const all = loadReports().filter((x) => !(x.key === r.key && x.el === r.el));
+  try { localStorage.setItem(REPORTS, JSON.stringify([...all, r])); } catch { /* ignore */ }
+}
+
+export const clearReports = () => { try { localStorage.removeItem(REPORTS); } catch { /* ignore */ } };
+
+/** Plain lines to paste in a message: program, element, what was wrong, and a link to that moment. */
+export const reportText = (rs: TimingReport[]) => rs.map((r) =>
+  `${r.key} #${r.el + 1} ${r.code}: ${r.kind} at ${clock(r.at)}${r.pause !== undefined ? ` (pause ${clock(r.pause)})` : ''} https://www.youtube.com/watch?v=${r.id}&t=${Math.max(0, Math.floor(r.at) - 5)}s`).join('\n');
+
 /** 83 -> "1:23", 6336 -> "1:45:36". */
 export const clock = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(Math.floor(s % 60)).padStart(2, '0');

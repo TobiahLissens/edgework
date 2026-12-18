@@ -2,6 +2,9 @@ import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import type { CSSProperties } from 'react';
 import { GAMES, loadStats, type GameId } from '../lib/games';
+
+// Not on the Games page for now; their pages still work by address.
+const HIDDEN: GameId[] = ['jump', 'code'];
 import { GameArt, GAME_ACCENT as ACCENT } from '../components/GameArt';
 
 /** Big faint code behind each emblem. */
@@ -27,7 +30,7 @@ export function Games() {
         <p className="lede">{t('games.lede')}</p>
       </div>
       <div className="game-grid">
-        {GAMES.map((g) => {
+        {GAMES.filter((g) => !HIDDEN.includes(g)).map((g) => {
           const s = stats[g];
           return (
             <Link key={g} to={to('/play/' + g + '/')} className="card game-card" style={{ '--accent': ACCENT[g] } as CSSProperties}>

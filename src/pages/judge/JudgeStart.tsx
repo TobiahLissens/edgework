@@ -8,7 +8,7 @@ import { elementMatches, properName } from '../../lib/library';
 import { cleanCode, isTimed, sheetKey } from '../../lib/judge';
 import { clearLibCache } from '../../lib/libraryLoad';
 import { KIND_COLOUR, segName } from '../programs/shared';
-import { clock, loadJudgeBest, playable, useJudgeables, type Judgeable, type Playable } from './data';
+import { clearReports, clock, loadJudgeBest, loadReports, playable, reportText, useJudgeables, type Judgeable, type Playable } from './data';
 import { loadResults } from './AutoTime';
 
 const AS_MEANT = { clean: true, fewerRevs: false, levelCap: false, keepGoe: false };
@@ -251,6 +251,8 @@ function TimingList({ all }: { all: Judgeable[] }) {
   const [saved, setSaved] = useState(loadResults);
   const [windows, setWindows] = useState(4);
   const [copied, setCopied] = useState(false);
+  const [reports, setReports] = useState(loadReports);
+  const [repCopied, setRepCopied] = useState(false);
   const segments = [...new Map(all.filter((j) => j.streams.length).map((j) => [sheetKey(j.p), j])).values()];
   // A segment is read once every replay of it has played to the end.
   const segDone = (k: string) => {
@@ -323,6 +325,15 @@ function TimingList({ all }: { all: Judgeable[] }) {
           {copied ? t('jg.tt.copied') : t('jg.tt.copy')}
         </button>
         <button type="button" className="btn ghost" onClick={() => setSaved(loadResults())}>{t('jg.at.refresh')}</button>
+      </div>
+      <h2 className="h2">{t('jg.rep.title', { n: reports.length })}</h2>
+      <p className="small muted">{t('jg.rep.allHint')}</p>
+      <textarea className="jg-json mono" readOnly value={reportText(reports)} rows={4} aria-label={t('jg.rep.title', { n: reports.length })} />
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn ghost" disabled={!reports.length} onClick={() => navigator.clipboard?.writeText(reportText(reports)).then(() => setRepCopied(true))}>
+          {repCopied ? t('jg.tt.copied') : t('jg.tt.copy')}
+        </button>
+        <button type="button" className="btn ghost" disabled={!reports.length} onClick={() => { clearReports(); setReports([]); }}>{t('jg.rep.clear')}</button>
       </div>
       <h2 className="h2">{t('jg.at.byProgram')}</h2>
       <ol className="jg-tlist">{todo.map(row)}</ol>

@@ -10,7 +10,7 @@ import {
 import { clearLibCache } from '../../lib/libraryLoad';
 import { YouTubePlayer, type PlayerHandle } from '../../components/YouTubePlayer';
 import { segName } from '../programs/shared';
-import { clock, playable, saveJudgeResult, useJudgeables, type Judgeable, type Playable } from './data';
+import { addReport, clock, loadReports, playable, reportText, saveJudgeResult, useJudgeables, type Judgeable, type Playable, type ReportKind } from './data';
 import { colourOf } from './JudgeStart';
 import { TimingTool } from './TimingTool';
 
@@ -99,8 +99,24 @@ function Game({ j }: { j: Playable }) {
   const firstOpen = goe.findIndex((g) => g === null);
   // Score-box videos: an element locks once its score has been on screen.
   const locked = (i: number) => timed && v.box !== false && v.els![i][2] !== undefined && maxSeen >= v.els![i][2]!;
-  const state = useRef({ goe, firstOpen, done });
-  state.current = { goe, firstOpen, done };
+  const state = useRef({ goe, firstOpen, done, sel });
+  state.current = { goe, firstOpen, done, sel };
+  // When the player last chose, marked or flagged an element: the selection waits a moment before moving on.
+  const touched = useRef(0);
+  const touch = () => { touched.current = Date.now(); };
+  // Where ▶ jumps: just after the previous element's score appeared (read from the broadcast, so it always
+  // lands before the element), or the start of the skate for the first one.
+  const jumpTo = (i: number) => (i === 0 ? v.start ?? 0 : (v.els![i - 1][2] ?? v.els![i][0]) + 0.5);
+  const [reportFor, setReportFor] = useState<number | null>(null);
+  const [reported, setReported] = useState<Set<number>>(() => new Set(loadReports().filter((r) => r.key === j.key).map((r) => r.el)));
+  const report = (i: number, kind: ReportKind) => {
+    // Where the video is; before the skate has started, the element's pause point says more.
+    const now = player.current?.time() ?? 0;
+    const at = now >= (v.start ?? 0) && now > 0 ? now : pauseAt(v, i) ?? 0;
+    addReport({ key: j.key, id: v.id, el: i, code: els[i][0], kind, at: Math.round(at * 10) / 10, pause: pauseAt(v, i), on: new Date().toISOString() });
+    setReported((old) => new Set(old).add(i));
+    setReportFor(null);
+  };
 
   const onTime = (time: number, playing: boolean) => {
     const p = player.current;
@@ -128,11 +144,10 @@ function Game({ j }: { j: Playable }) {
       setDone(true);
     }
     setMaxSeen((m) => Math.max(m, time));
-    // Follow the video: the element being skated is the one to mark.
-    if (playing && v.els) {
-      const now = v.els.findIndex((e) => time >= e[0] - 0.5 && time <= e[1] + 0.5);
-      if (now >= 0) setSel((s) => (state.current.goe[s] === null && s !== now && s < now ? s : now));
-    }
+    // The element to mark is the next one without a mark, in sheet order: once the selected one is marked,
+    // move on, after a moment so a call can still be added.
+    const { goe: g, sel: s } = state.current;
+    if (playing && u >= 0 && g[s] !== null && Date.now() - touched.current > 2500) setSel(u);
   };
 
   // Marking the element the video paused for starts it again, after a moment to add a call.
@@ -148,11 +163,13 @@ function Game({ j }: { j: Playable }) {
   };
   const mark = (i: number, g: number) => {
     if (locked(i)) return;
+    touch();
     setGoe((old) => old.map((x, k) => (k === i ? g : x)));
     if (waiting === i && !player.current?.playing()) resumeSoon();
   };
   const flag = (i: number, f: Flag) => {
     if (locked(i)) return;
+    touch();
     if (waiting === i && goe[i] !== null && !player.current?.playing()) resumeSoon();
     setFlags((old) => old.map((x, k) => (k === i ? toggleFlag(x, f) : x)));
     if (f === 'F') setGoe((old) => old.map((x, k) => (k === i && x === null && !flags[i].includes('F') ? -5 : x)));
@@ -235,7 +252,7 @@ function Game({ j }: { j: Playable }) {
               const later = timed && v.box !== false && firstOpen >= 0 && i > firstOpen && goe[i] === null;
               return (
                 <li key={i} className={'jg-el' + (on ? ' on' : '') + (lock ? ' locked' : '') + (goe[i] !== null ? ' done' : '')}>
-                  <button type="button" className="jg-el-head" aria-expanded={on} onClick={() => setSel(i)}>
+                  <button type="button" className="jg-el-head" aria-expanded={on} onClick={() => { touch(); setSel(i); }}>
                     <span className="jg-no">{i + 1}</span>
                     <span className="kind-dot" style={{ background: colourOf(e[0]) }} />
                     <span className="stack" style={{ gap: 2, minWidth: 0 }}>
@@ -250,10 +267,25 @@ function Game({ j }: { j: Playable }) {
                     </span>
                   </button>
                   {timed && (
-                    <button type="button" className="jg-time mono" aria-label={t('jg.play', { name: code, t: clock(v.els![i][0]) })}
-                      onClick={() => { player.current?.seek(v.els![i][0]); player.current?.play(); setSel(i); }}>
-                      ▶ {clock(v.els![i][0])}
-                    </button>
+                    <span className="row jg-tools">
+                      <button type="button" className="jg-time mono" aria-label={t('jg.play', { name: code, t: clock(jumpTo(i)) })}
+                        onClick={() => { touch(); player.current?.seek(jumpTo(i)); player.current?.play(); setSel(i); }}>
+                        ▶ {clock(jumpTo(i))}
+                      </button>
+                      <button type="button" className="jg-time jg-rep-btn" aria-pressed={reported.has(i)} aria-expanded={reportFor === i}
+                        aria-label={t('jg.rep.btn', { code })} title={t('jg.rep.btn', { code })}
+                        onClick={() => setReportFor((r) => (r === i ? null : i))}>
+                        {reported.has(i) ? '⚑' : '⚐'}
+                      </button>
+                    </span>
+                  )}
+                  {reportFor === i && (
+                    <div className="jg-rep" role="group" aria-label={t('jg.rep.btn', { code })}>
+                      <span className="small muted">{t('jg.rep.ask')}</span>
+                      {(['early', 'late', 'other'] as const).map((k) => (
+                        <button key={k} type="button" className="chip" onClick={() => report(i, k)}>{t(`jg.rep.${k}`)}</button>
+                      ))}
+                    </div>
                   )}
                   {on && !lock && (
                     <div className="jg-input">
@@ -372,11 +404,31 @@ function Results({ j, r, again, topRef }: { j: Playable; r: JudgeResult; again: 
         </p>
       </section>
 
+      <ReportBox keyName={j.key} />
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         <button type="button" className="btn" onClick={again}>{t('jg.again')}</button>
         <Link className="btn ghost" to={to('/games/judge/')}>{t('jg.another')}</Link>
         <a className="btn ghost" href={pdfLink(j.sheet, j.p)} target="_blank" rel="noopener noreferrer">{t('jg.sheet')} ↗</a>
       </div>
     </div>
+  );
+}
+
+/** The timing reports made on this program, ready to copy into a message. */
+function ReportBox({ keyName }: { keyName: string }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  const mine = loadReports().filter((r) => r.key === keyName);
+  if (!mine.length) return null;
+  return (
+    <section className="card stack" style={{ gap: 8 }}>
+      <h2 className="h2" style={{ margin: 0 }}>{t('jg.rep.title', { n: mine.length })}</h2>
+      <p className="small muted" style={{ margin: 0 }}>{t('jg.rep.hint')}</p>
+      <div className="row">
+        <button type="button" className="btn ghost" onClick={() => navigator.clipboard?.writeText(reportText(mine)).then(() => setCopied(true))}>
+          {copied ? t('jg.tt.copied') : t('jg.rep.copy')}
+        </button>
+      </div>
+    </section>
   );
 }
