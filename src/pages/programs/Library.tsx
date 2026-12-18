@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT } from '../../i18n';
 import type { Category, Segment } from '../../lib/program';
@@ -167,11 +167,16 @@ export function Library() {
             <p className="small muted" role="status">{t('lib.count', { n: results.length })}</p>
             {results.length === 0 && <p className="muted">{t('lib.none')}</p>}
             <div className="lib-list">
-              {results.slice(0, shown).map((p) => {
+              {results.slice(0, shown).map((p, i, list) => {
                 const sh = sheetOf(p);
                 const on = picked && keyOf(picked) === keyOf(p);
+                // Programs come grouped by score sheet: name each group once, where the ranks start again.
+                const prev = list[i - 1];
+                const newGroup = !prev || prev.ev !== p.ev || prev.sh !== p.sh;
                 return (
-                  <button key={keyOf(p)} type="button" className="lib-row" aria-pressed={!!on} onClick={() => {
+                  <Fragment key={keyOf(p)}>
+                  {newGroup && <h3 className="lib-group">{events.get(p.ev)?.name} · {sh?.category ? t(('pl.cat.' + sh.category) as 'pl.cat.men') + ' · ' : ''}{sh?.segment ? segName(t, sh.segment) : ''}</h3>}
+                  <button type="button" className="lib-row" aria-pressed={!!on} onClick={() => {
                     set({ p: keyOf(p) });
                     // On a phone the sheet is below the list: bring it into view.
                     if (window.matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -179,13 +184,13 @@ export function Library() {
                     <span className="rk">{p.rank}</span>
                     <span className="stack" style={{ gap: 4, minWidth: 0 }}>
                       <span className="nm">{properName(p.name)} <span className="muted">{p.nat}</span></span>
-                      <span className="small muted ellipsis">{events.get(p.ev)?.name} · {sh?.category ? t(('pl.cat.' + sh.category) as 'pl.cat.men') + ' · ' : ''}{sh?.segment ? segName(t, sh.segment) : ''}</span>
                       <span className="lib-strip" aria-hidden="true">
                         {p.els.map((e, i) => <i key={i} className={hit(e[0]) ? 'hit' : ''} style={{ background: colourOf(e[0]) }} title={e[0]} />)}
                       </span>
                     </span>
                     <span className="pts">{p.tot.toFixed(2)}</span>
                   </button>
+                  </Fragment>
                 );
               })}
             </div>
