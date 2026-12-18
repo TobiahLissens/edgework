@@ -135,13 +135,25 @@ function Game({ j }: { j: Playable }) {
     }
   };
 
+  // Marking the element the video paused for starts it again, after a moment to add a call.
+  const resumeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(resumeTimer.current), []);
+  const resumeSoon = () => {
+    window.clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => {
+      if (state.current.done) return;
+      setWaiting(null);
+      player.current?.play();
+    }, 1200);
+  };
   const mark = (i: number, g: number) => {
     if (locked(i)) return;
     setGoe((old) => old.map((x, k) => (k === i ? g : x)));
-    if (waiting === i) setWaiting(null);
+    if (waiting === i && !player.current?.playing()) resumeSoon();
   };
   const flag = (i: number, f: Flag) => {
     if (locked(i)) return;
+    if (waiting === i && goe[i] !== null && !player.current?.playing()) resumeSoon();
     setFlags((old) => old.map((x, k) => (k === i ? toggleFlag(x, f) : x)));
     if (f === 'F') setGoe((old) => old.map((x, k) => (k === i && x === null && !flags[i].includes('F') ? -5 : x)));
   };
@@ -165,6 +177,7 @@ function Game({ j }: { j: Playable }) {
   };
 
   const keepWatching = () => {
+    window.clearTimeout(resumeTimer.current);
     setWaiting(null);
     player.current?.play();
   };
