@@ -10,6 +10,7 @@ import { Errors, PlusGoe } from '../components/GoeLists';
 import { Videos } from '../components/Video';
 import { Segmented } from '../components/Segmented';
 import { SideFigure } from '../components/SideFigure';
+import { Jump3D } from '../components/Jump3D';
 import { jumpTimeline, type FigureJump } from '../lib/figure';
 
 const ROT_KEYS = ['jump.single', 'jump.double', 'jump.triple', 'jump.quad', 'jump.quint'] as const;
@@ -25,6 +26,7 @@ export function JumpPage({ el }: { el: Element }) {
   const [edgeCall, setEdgeCall] = useState<EdgeCall>('');
   const [rotCall, setRotCall] = useState<RotationCall>('');
   const [grade, setGrade] = useState(0);
+  const [no3d, setNo3d] = useState(false);
 
   const edgeJump = info.jump === 'F' || info.jump === 'Lz';
   const code = isEuler ? 'Eu' : jumpCode(revs, info.jump, edgeJump ? edgeCall : '', rotCall);
@@ -61,12 +63,28 @@ export function JumpPage({ el }: { el: Element }) {
       <div className="cols">
         <div className="col-main">
           <section className="panel">
-            <SideFigure
-              timeline={timeline}
-              cw={cw}
-              resetKey={`${figJump}-${airRevs}`}
-              label={t('fig.jumpLabel', { name: tl(el.name) })}
-            />
+            {/* The drawing stays for the Euler and quints, which have no recording to go by, and where 3D cannot run. */}
+            {figJump === 'Eu' || revs > 4 || no3d ? (
+              <SideFigure
+                timeline={timeline}
+                cw={cw}
+                resetKey={`${figJump}-${airRevs}`}
+                label={t('fig.jumpLabel', { name: tl(el.name) })}
+              />
+            ) : (
+              <Jump3D
+                jump={figJump}
+                turns={revs}
+                takeoff={info.takeoff!}
+                landing={info.landing}
+                toe={!!info.toe}
+                rotCall={rotCall}
+                edgeCall={edgeJump ? edgeCall : ''}
+                cw={cw}
+                label={t('j3d.label', { name: tl(el.name) })}
+                onFail={() => setNo3d(true)}
+              />
+            )}
             <Segmented
               label={t('jump.iRotate')}
               value={settings.rotation}

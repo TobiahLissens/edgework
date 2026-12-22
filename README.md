@@ -20,6 +20,8 @@ npm run build      # static site in dist/
 - **Element texts** (`src/data/elements.ts`) are written for this app in English and Dutch.
 - **Videos** (`src/data/elements.ts`, `src/data/videos.ts`) are only added when a video is about that exact element or variant. They load from YouTube's privacy-enhanced domain only after a tap.
 
+- **3D jumps** (`src/skater3d/`): the movement is adapted from FS-Jump3D, recordings of real skaters under CC BY-NC-SA 4.0, so **non-commercial use only**. See `src/skater3d/LICENSE.md`. The 3D code and data load only on a jump page and are cached after that.
+
 When the ISU publishes a new scale, regenerate the table:
 
 ```bash
