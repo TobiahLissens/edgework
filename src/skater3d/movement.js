@@ -15,6 +15,13 @@ const blend = (a, b, u) => { const y = unit(add(mul(a[1], 1 - u), b[1], u)); ret
 const SPINE = [[0, 0, 0], [0, .067, -.044], [0, .154, .036], [0, .319, -.011], [0, .122, .046]], MIX = [0, .4, 1];
 const BLADE = [[0, -.108, .152], [0, -.124, .138], [0, -.132, .02], [0, -.122, -.115]];
 
+// How the hand sits on the forearm when the wrist is straight (measured on the body model), as a roll around the forearm.
+const REST_ROLL = ['L', 'R'].reduce((all, s) => { const m = s === 'L' ? 1 : -1, a = [m * .16834, 1.36266, -.00518], b = [m * .33933, 1.17763, -.00093], c = [m * .45883, 1.04504, .14738], ch = unit(sub(c, a)), F = foreFrame(unit(sub(c, b)), cross(ch, off(sub(b, a), ch))), x = unit(off([0, 0, 1], F[1])); return { ...all, [s]: Math.atan2(-dot(x, F[2]), dot(x, F[0])) }; }, {});
+/** Forearm frame: hinge of the elbow, along the arm, and square to both. */
+function foreFrame(dir, axis) { const x = unit(off(axis, dir)); return [x, dir, cross(x, dir)]; }
+/** Eases into a limit instead of hitting it, as a joint does. */
+const soft = (v, max) => max * Math.tanh(v / max);
+
 function reach(a, b, l1, l2, pole) {
   const v = sub(b, a), d = unit(v), r = Math.min(len(v), (l1 + l2) * .999), p = unit(off(pole, d));
   const c = clamp((l1 * l1 + r * r - l2 * l2) / (2 * l1 * r), -1, 1), s = Math.sqrt(1 - c * c);
@@ -59,11 +66,21 @@ export function build(clip, o = {}) {
   const zero = fn => { let a = 0, m = 0; for (let f = Math.round(airStart + (airEnd - airStart) * .35); f <= airStart + (airEnd - airStart) * .7; f++) { const v = local(fn(f), line(f)); a += Math.atan2(v[2], v[1]); m++; } a /= m; const c = Math.cos(a), s = Math.sin(a); return q => [q[0], add(mul(q[1], c), q[2], s), add(mul(q[2], c), q[1], -s)]; };
   const fixP = zero(pelvis0), fixR = zero(ribs0), pelvisAt = f => fixP(pelvis0(f)), ribsAt = f => fixR(ribs0(f));
 
+  // Arms: the finer things are read from the recording once, frame by frame, and steadied. The hand markers sit
+  // only a few centimetres apart, so taken as they are a small error shows up as a trembling hand.
+  const steady = (rows, sg) => { const R = Math.ceil(sg * 3); return rows.map((r, f) => { const o = r.map(() => 0); let W = 0; for (let i = -R; i <= R; i++) { const k = Math.exp(-i * i / (2 * sg * sg)), q = rows[clamp(f + i, 0, n - 1)]; W += k; q.forEach((v, c) => { o[c] += v * k; }); } return o.map(v => v / W); }); };
+  const arm3 = { L: { give: [], pole: [], hand: null }, R: { give: [], pole: [], hand: null } }, headAt = [];
+  const track = (f, s) => { const i = clamp(Math.floor(f), 0, n - 2), u = clamp(f - i, 0, 1), g = a => a && a[i].map((v, c) => v + (a[i + 1][c] - v) * u), a = arm3[s]; return { give: g(a.give), pole: g(a.pole), hand: g(a.hand) }; };
+  for (const s of 'LR') { const give = [], pole = []; for (let f = 0; f < n; f++) { const top = ribsAt(f), Sh = at(f, 'sh' + s), E = at(f, 'el' + s), W = at(f, 'wr' + s); give.push(local(top, sub(Sh, at(f, 'ct'))).map(v => v * kA)); pole.push(local(top, off(sub(E, Sh), unit(sub(W, Sh)))).map((v, i) => v + (i === 2 ? -.03 : 0))); }
+    const usual = [0, 1, 2].map(k => give.reduce((a, v) => a + v[k], 0) / n); arm3[s].give = steady(give.map(v => v.map((x, k) => soft((x - usual[k]) * .8, .035))), 3); arm3[s].pole = steady(pole, 3.2); }
+  { const h = []; for (let f = 0; f < n; f++) { const top = ribsAt(f), ear = at(f, 'ear'); h.push([...local(top, unit(sub(at(f, 'top'), ear))), ...local(top, unit(sub(at(f, 'face'), ear)))]); } headAt.push(...steady(h, 3)); }
+  const headOn = (f, top) => { const i = clamp(Math.floor(f), 0, n - 2), u = clamp(f - i, 0, 1), v = headAt[i].map((x, c) => x + (headAt[i + 1][c] - x) * u); return fromYZ(on(top, v.slice(0, 3)), on(top, v.slice(3))); };
+
   function place(f, lift) {
     const hL = at(f, 'hipL'), hR = at(f, 'hipR'), hip = mul(mid(hL, hR), kL), shL = at(f, 'shL'), shR = at(f, 'shR');
     hip[1] += lift;
     const low = pelvisAt(f), top = ribsAt(f);
-    const ear = at(f, 'ear'), head = fromYZ(sub(at(f, 'top'), ear), sub(at(f, 'face'), ear));
+    const head = headOn(f, top);
     const fr = [...MIX.map(u => blend(low, top, u)), blend(top, head, .5), head];
     const spine = fr.map(q => ({ q })); spine[0].p = add(hip, on(fr[0], [0, .02, 0])); for (let i = 1; i < 5; i++) spine[i].p = add(spine[i - 1].p, on(fr[i - 1], SPINE[i]));
     const trunk = p => add(spine[2].p, on(fr[2], [p[0], p[1] - .221, p[2] + .008])), shMid = trunk([0, D.trunk, 0]), recSh = mid(shL, shR);
@@ -74,12 +91,18 @@ export function build(clip, o = {}) {
       const goal = add(add(o.hi[s], sub(A, H), kL), [0, 0, 0]);
       const bend = add(off(sub(K, H), unit(sub(A, H))), add(b[2], low[2]), .012);
       const L = reach(o.hi[s], goal, D.thigh, D.shin, bend); o.kn[s] = L.joint; o.an[s] = L.end; o.axis['leg' + s] = L.axis; o.miss = Math.max(o.miss, L.miss);
-      const Sh = at(f, 'sh' + s), E = at(f, 'el' + s), W = at(f, 'wr' + s); o.sh[s] = trunk([m * D.shoulder, D.trunk, 0]);
-      const arms = reach(o.sh[s], add(o.sh[s], unit(sub(W, Sh)), len(sub(W, Sh)) / (len(sub(E, Sh)) + len(sub(W, E))) * (D.upper + D.fore)), D.upper, D.fore, add(off(sub(E, Sh), unit(sub(W, Sh))), top[2], -.03)); o.el[s] = arms.joint; o.ha[s] = arms.end; o.axis['arm' + s] = arms.axis;
-      const pz = unit(sub(at(f, 'ha' + s), W)), px = unit(off(sub(at(f, 'ix' + s), at(f, 'ha' + s)), pz)); o.palm[s] = [px, pz, cross(px, pz)];   // towards the index finger, along the hand
+      // Shoulders ride on the ribs but give with the arm: up when it lifts, forward when it crosses the chest.
+      const Sh = at(f, 'sh' + s), W = at(f, 'wr' + s), T = track(f, s), ext = len(sub(W, Sh)) / (len(sub(at(f, 'el' + s), Sh)) + len(sub(W, at(f, 'el' + s)))); o.sh[s] = add(trunk([m * D.shoulder, D.trunk, 0]), on(top, T.give));
+      const arms = reach(o.sh[s], add(o.sh[s], unit(sub(W, Sh)), ext * (D.upper + D.fore)), D.upper, D.fore, on(top, T.pole)); o.el[s] = arms.joint; o.ha[s] = arms.end; o.axis['arm' + s] = arms.axis;
+      if (!T.hand) { o.palm[s] = null; continue; }
+      // The hand: rolled with the forearm and bent at the wrist, both within what a wrist can do.
+      const F = foreFrame(unit(sub(arms.end, arms.joint)), arms.axis), [roll, bx, bz] = T.hand, r0 = roll + REST_ROLL[s], x0 = add(mul(F[0], Math.cos(r0)), F[2], -Math.sin(r0)), pz = unit(add(add(F[1], F[0], bx), F[2], bz)), px = unit(off(x0, pz)); o.palm[s] = [px, pz, cross(px, pz)];   // towards the index finger, along the hand
     }
     return o;
   }
+  for (const s of 'LR') { const h = []; for (let f = 0; f < n; f++) { const p = place(f, 0), F = foreFrame(unit(sub(p.ha[s], p.el[s])), p.axis['arm' + s]), W = at(f, 'wr' + s), M = at(f, 'ha' + s), pz = unit(sub(M, W)), side = sub(at(f, 'ix' + s), M), px = off(side, pz), x = unit(px), y = Math.max(.25, dot(pz, F[1]));
+      const r = Math.atan2(-dot(x, F[2]), dot(x, F[0])) - REST_ROLL[s], w = clamp(len(px) / .02, .1, 1); h.push([Math.cos(r) * w + .35, Math.sin(r) * w, dot(pz, F[0]) / y, dot(pz, F[2]) / y]); }
+    arm3[s].hand = steady(steady(h, 4.5).map(([c, q, x, z]) => [soft(Math.atan2(q, c), 1.3), soft(x, .55), soft(z, .55)]), 3); }
   const low = p => Math.min(...['L', 'R'].map(s => Math.min(...BLADE.map(q => p.an[s][1] + on(p.boot[s], q)[1]))));
   // Keep the lower blade on the ice outside the flight; carry the correction across the flight.
   const gap = [...Array(n).keys()].map(f => -low(place(f, 0)));

@@ -30,4 +30,22 @@ describe('3D jumps', () => {
       });
     }
   }
+
+  it('never moves a hand faster than a wrist can', () => {
+    for (const id of ['T2', 'T3', 'S2', 'S3', 'Lo2', 'Lo3', 'F2', 'F3', 'Lz2', 'Lz3', 'A1', 'A2']) {
+      const m = build(clip(id), { turns: Number(id.slice(-1)), height: HIGH[Number(id.slice(-1))] });
+      for (const k of ['L', 'R'] as const) {
+        let before: number[][] | undefined;
+        for (let t = m.START; t <= m.END; t += 1 / 60) {
+          const { palm, spine } = m.state(t).pose;
+          const seen = palm[k].slice(0, 2).map((v) => spine[2].q.map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]));
+          if (before) for (const [i, v] of seen.entries()) {
+            const turned = Math.acos(Math.min(1, v.reduce((sum, x, c) => sum + x * before![i][c], 0))) * (180 / Math.PI) * 60;
+            expect(turned, `${id} ${k} at ${t.toFixed(2)} s`).toBeLessThan(1250);
+          }
+          before = seen;
+        }
+      }
+    }
+  });
 });

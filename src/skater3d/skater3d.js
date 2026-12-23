@@ -169,22 +169,22 @@ const cuff = V(); function flex(f, knee) {                      // the boot's sh
 // Skirt: hangs from the hips, flies out with the spin, and rests on the thighs
 const NA = 96, NS = 12, skG = new THREE.BufferGeometry(), skV = new Float32Array((NA + 1) * (NS + 1) * 3), hipR = new Float32Array(NA + 1);
 { const p = M_.body.geometry.attributes.position, by = J.pelvis[1]; hipR.fill(.09);
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), z = p.getZ(i) + .01; if (y < .935 || y > .97 || Math.abs(x) > .2) continue; const a = (Math.atan2(x, z) / (2 * Math.PI) + 1) % 1 * NA, r = Math.hypot(x, z); for (let q = -4; q <= 4; q++) { const j = (Math.round(a) + q + NA) % NA; hipR[j] = Math.max(hipR[j], r); } }
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), z = p.getZ(i) + .01; if (y < .985 || y > 1.015 || Math.abs(x) > .2) continue; const a = (Math.atan2(x, z) / (2 * Math.PI) + 1) % 1 * NA, r = Math.hypot(x, z); for (let q = -4; q <= 4; q++) { const j = (Math.round(a) + q + NA) % NA; hipR[j] = Math.max(hipR[j], r); } }
   for (let n = 0; n < 6; n++) { const c = hipR.slice(); for (let j = 0; j < NA; j++) hipR[j] = (c[(j + NA - 1) % NA] + c[j] * 2 + c[(j + 1) % NA]) / 4; } hipR[NA] = hipR[0];
   const ix = []; for (let s = 0; s < NS; s++) for (let a = 0; a < NA; a++) { const i = s * (NA + 1) + a, j = i + NA + 1; ix.push(i, j, i + 1, i + 1, j, j + 1); } skG.setIndex(ix); skG.setAttribute('position', new THREE.BufferAttribute(skV, 3)); skG.setAttribute('drop', new THREE.BufferAttribute(Float32Array.from({ length: skV.length / 3 }, (_, i) => Math.floor(i / (NA + 1)) / NS), 1)); skG.setAttribute('around', new THREE.BufferAttribute(Float32Array.from({ length: skV.length / 3 * 2 }, (_, i) => i % 2 ? Math.floor((i >> 1) / (NA + 1)) / NS : ((i >> 1) % (NA + 1)) / NA), 2)); }
 const skirt = new THREE.Mesh(skG, new THREE.MeshPhysicalMaterial({ color: WINE, roughness: .7, sheen: 1, sheenColor: '#4d0812', sheenRoughness: .45, side: THREE.DoubleSide, envMapIntensity: .55 })); skirt.material.onBeforeCompile = sh => {   // cloth wins where it lies within a few cm of the leg
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCl; ${NOISE}`).replace('#include <map_fragment>', 'diffuseColor.rgb *= (.92 + .16 * n3(vec3(vCl * vec2(420., 90.), 1.))) * (gl_FrontFacing ? mix(1.05, .92, vCl.y) : .5);').replace('#include <normal_fragment_maps>', `{ float a = vCl.x * 6.2832; vec3 q = vec3(sin(a) * 5., vCl.y * 1.6, cos(a) * 5.); normal = bend(normal, -vViewPosition, .022 * vCl.y * n3(q) + .003 * n3(q * 3.2), faceDirection); }`);
   sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCl = around;').replace('#include <common>', '#include <common>\nattribute float drop; attribute vec2 around; varying vec2 vCl;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 nearer = projectionMatrix * (mvPosition + vec4(0., 0., .05 * smoothstep(-.02, .06, drop), 0.)); gl_Position.z = nearer.z / nearer.w * gl_Position.w;'); }; skirt.castShadow = skirt.receiveShadow = true; skirt.frustumCulled = false; body.add(skirt);
 // The waistband is stitched to the body: each point follows the nearest bit of skin
-const band = []; { const g = M_.body.geometry.attributes.position; for (let a = 0; a < NA; a++) { const h = a / NA * Math.PI * 2, x = Math.sin(h) * hipR[a], z = Math.cos(h) * hipR[a] - .01; let best = 9, at = 0; for (let i = 0; i < g.count; i++) { const d = Math.hypot(g.getX(i) - x, (g.getY(i) - .966) * 1.5, g.getZ(i) - z); if (d < best) { best = d; at = i; } } band.push([at, V(x - g.getX(at), .966 - g.getY(at), z - g.getZ(at))]); } }
+const band = []; { const g = M_.body.geometry.attributes.position; for (let a = 0; a < NA; a++) { const h = a / NA * Math.PI * 2, x = Math.sin(h) * hipR[a], z = Math.cos(h) * hipR[a] - .01; let best = 9, at = 0; for (let i = 0; i < g.count; i++) { const d = Math.hypot(g.getX(i) - x, (g.getY(i) - 1.0) * 1.5, g.getZ(i) - z); if (d < best) { best = d; at = i; } } band.push([at, V(x - g.getX(at), 1.0 - g.getY(at), z - g.getZ(at))]); } }
 const cloth = Array.from({ length: (NS + 1) * NA }, () => V());
-function drape(p, spin, drag) {
-  const f = Math.min(1, spin / 4.5), L = .27, v = V(), rim = V(), q = V(), Q = B.pelvis.quaternion, hang = V(0, -1, 0).applyQuaternion(Q).lerp(V(0, -1, 0), .5 * (1 - .6 * f)).normalize();
+function drape(p, air) {
+  const f = Math.min(1, air.spin / 4.5), L = .3, v = V(), rim = V(), q = V(), Q = B.pelvis.quaternion, hang = V(0, -1, 0).applyQuaternion(Q).lerp(V(0, -1, 0), .5 * (1 - .6 * f)).normalize();
   const th = ['L', 'R'].map(k => { const a = V(...p.hi[k]), b = V(...p.kn[k]); return { a, d: b.clone().sub(a).normalize(), n: a.distanceTo(b) }; });
   body.updateMatrixWorld(true); const sm0 = M_.body, P = sm0.geometry.attributes.position, top = band.map(([i, o]) => { const w = V(P.getX(i), P.getY(i), P.getZ(i)).add(o); return sm0.applyBoneTransform(i, w); });
   for (let k = 0; k < 6; k++) { const c = top.map(w => w.clone()); for (let a = 0; a < NA; a++) top[a].copy(c[(a + NA - 1) % NA]).add(c[(a + 1) % NA]).addScaledVector(c[a], 2).multiplyScalar(.25); }
   // Every strand swings outwards just far enough to clear both thighs; neighbours follow, so the cloth stays smooth.
-  const base = .36 + .66 * f, open = new Float32Array(NA), rims = [];
+  const base = Math.max(.2, .36 + .66 * f + Math.max(-.14, Math.min(.42, -.15 * air.up))), open = new Float32Array(NA), rims = [];
   for (let a = 0; a < NA; a++) {
     const g = a / NA * Math.PI * 2, o = V(Math.sin(g), 0, Math.cos(g)).applyQuaternion(Q); o.addScaledVector(hang, -o.dot(hang)).normalize(); rims.push(o); let A = base;
     for (; A < 2.3; A += .05) { let hit = false; for (let n = 1; n <= 6 && !hit; n++) { const u = n / 6; v.copy(top[a]).addScaledVector(o, .006 + u * L * Math.sin(A)).addScaledVector(hang, u * L * Math.cos(A));
@@ -195,7 +195,7 @@ function drape(p, spin, drag) {
   for (let n = 0; n < 14; n++) { const c = open.slice(); for (let a = 0; a < NA; a++) open[a] = (c[(a + NA - 1) % NA] + c[a] * 2 + c[(a + 1) % NA]) / 4; }
   for (let a = 0; a < NA; a++) { const g = a / NA * Math.PI * 2, wave = Math.cos(9 * g + 1.1 * Math.sin(2 * g)) * .5 + .3 * Math.cos(17 * g + .6), o = rims[a], h = q.copy(top[a]).clone();
     for (let s = 0; s <= NS; s++) { const u = s / NS, c = cloth[s * NA + a]; if (s) { const A = open[a] - .12 * u * (1 - f), d = L / NS; h.addScaledVector(o, d * Math.sin(A)).addScaledVector(hang, d * Math.cos(A)); }
-      const nA = open[a]; c.copy(h).addScaledVector(o, .005 * sm(u, 0, .1) + .003).addScaledVector(o, wave * u * u * .022 * Math.cos(nA)).addScaledVector(hang, -wave * u * u * .022 * Math.sin(nA)); c.z += drag * u * u; } }
+      const nA = open[a]; c.copy(h).addScaledVector(o, .005 * sm(u, 0, .1) + .003).addScaledVector(o, wave * u * u * .022 * Math.cos(nA)).addScaledVector(hang, -wave * u * u * .022 * Math.sin(nA)); c.x -= air.vx * .011 * u * u; c.z -= air.vz * .011 * u * u; c.addScaledVector(q.copy(o).cross(hang), (.022 * f + .05 * air.swirl) * u * u); } }
   for (let s = 0; s <= NS; s++) for (let a = 0; a <= NA; a++) { const c = cloth[s * NA + a % NA]; skV.set([c.x, c.y, c.z], (s * (NA + 1) + a) * 3); }
   skG.attributes.position.needsUpdate = true; skG.computeVertexNormals();
   const N = skG.attributes.normal; for (let s = 0; s <= NS; s++) { const i = s * (NA + 1), j = i + NA; const n = V(N.getX(i) + N.getX(j), N.getY(i) + N.getY(j), N.getZ(i) + N.getZ(j)).normalize(); N.setXYZ(i, n.x, n.y, n.z); N.setXYZ(j, n.x, n.y, n.z); }
@@ -237,6 +237,24 @@ function rebuild() {
 }
 const mat3 = q => new THREE.Matrix4().makeBasis(V(...q[0]), V(...q[1]), V(...q[2])), HAND = {};
 for (const k of ['L', 'R']) { const f = V(...J['hand' + k]).sub(V(...J['fore' + k])).normalize(); const x = V(0, 0, 1).addScaledVector(f, -f.z).normalize(); HAND[k] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, f, x.clone().cross(f))).invert(); }
+// Fingers: [knuckle, middle joint] bend in radians, first with the arm stretched out, then with it pulled in.
+// Out, they lie long and slightly staggered, the middle finger lowest; in, they close loosely.
+const CURL = { 1: [[.12, .15], [.35, .4]], 2: [[.02, .14], [.7, 1.0]], 3: [[.24, .28], [.85, 1.1]], 4: [[.2, .28], [.9, 1.15]], 5: [[.05, .2], [.85, 1.1]] }, FINGER = {};
+for (const k of ['L', 'R']) { const at = n => V(...J[n + k]), across = at('f2a').sub(at('f5a')).normalize(), along = at('f3c').sub(at('f3a')).normalize(), palm = across.clone().cross(along).multiplyScalar(k === 'L' ? -1 : 1).normalize();
+  FINGER[k] = [1, 2, 3, 4, 5].map(n => { const a = at(`f${n}a`), b = at(`f${n}b`), dir = at(`f${n}c`).sub(a).normalize(), into = n > 1 ? palm : at('f4a').sub(a).normalize(); return { n, axis: dir.clone().cross(into).normalize(), a: a.clone().sub(at('hand')), b: b.clone().sub(a) }; }); }
+const qa = new THREE.Quaternion();
+function fingers(k, p) {
+  const h = B['hand' + k], ext = V(...p.ha[k]).distanceTo(V(...p.sh[k])) / .484, g = 1 - sm(ext, .42, .86);
+  for (const f of FINGER[k]) { const [out, inn] = CURL[f.n], a = B[`f${f.n}a${k}`], b = B[`f${f.n}b${k}`];
+    a.position.copy(f.a).applyQuaternion(h.quaternion).add(h.position); a.quaternion.copy(h.quaternion).multiply(qa.setFromAxisAngle(f.axis, out[0] + (inn[0] - out[0]) * g));
+    b.position.copy(f.b).applyQuaternion(a.quaternion).add(a.position); b.quaternion.copy(a.quaternion).multiply(qa.setFromAxisAngle(f.axis, out[1] + (inn[1] - out[1]) * g)); }
+}
+/** What the skirt feels: cloth answers a moment late, floats when she drops, trails when she glides or speeds up the turn. */
+function wind() {
+  const st = d => M.state(Math.min(M.END, Math.max(M.START, t - d))), y = q => q.pose.pel[1], a = st(0), b = st(.05), c = st(.1), e = st(.17), v = (n, m, d) => (m - n) / d;
+  const spin = a.spin * .15 + b.spin * .25 + c.spin * .35 + e.spin * .25;
+  return { spin, up: v(y(c), y(a), .1) * .6 + v(y(e), y(b), .12) * .4, vx: v(c.x, a.x, .1), vz: v(c.z, a.z, .1), swirl: Math.max(-1, Math.min(1, (a.spin - e.spin) / 2.5)) };
+}
 function poseBody(s, p) {
   tiltG.position.set(s.x, 0, s.z); tiltG.quaternion.identity(); body.rotation.y = 0;
   ['pelvis', 'spine', 'chest', 'neck', 'head'].forEach((n, i) => { B[n].quaternion.setFromRotationMatrix(mat3(p.spine[i].q)); B[n].position.set(...p.spine[i].p); });
@@ -246,10 +264,10 @@ function poseBody(s, p) {
     const h = B['hand' + k], I = new THREE.Quaternion(), fore = B['fore' + k].quaternion, want = I.clone().setFromRotationMatrix(mat3(p.palm[k])).multiply(HAND[k]), d = want.clone().multiply(fore.clone().invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
     const along = V(...p.ha[k]).sub(V(...p.el[k])).normalize(), tw = 2 * Math.atan2(d.x * along.x + d.y * along.y + d.z * along.z, d.w);   // the forearm rolls with the hand
     fore.premultiply(I.clone().setFromAxisAngle(along, Math.max(-.9, Math.min(.9, tw * .5)))); d.copy(want).multiply(fore.clone().invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); const an = I.angleTo(d);
-    h.position.set(...p.ha[k]); h.quaternion.copy(fore).premultiply(I.clone().slerp(d, Math.min(1, 1.2 / Math.max(.01, an))));
+    h.position.set(...p.ha[k]); h.quaternion.copy(fore).premultiply(I.clone().slerp(d, Math.min(1, 1.2 / Math.max(.01, an)))); fingers(k, p);
     const f = FT[k]; f.position.set(...p.an[k]); f.quaternion.setFromRotationMatrix(mat3(p.boot[k])); B['foot' + k].position.copy(f.position); B['foot' + k].quaternion.copy(f.quaternion); flex(f, p.kn[k]);
   }
-  drape(p, s.spin, 0);
+  drape(p, wind());
   for (const r of M.lines) { let c = 0; while (c < r.pts.length && r.pts[c].t <= t) c++; r.geometry.setDrawRange(0, Math.max(0, c - 1) * 6); }
   if (arc) arc.geometry.setDrawRange(0, Math.max(0, Math.floor(Math.min(1, t / M.T) * 60)) * 48);
 }
