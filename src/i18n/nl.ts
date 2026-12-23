@@ -205,6 +205,7 @@ export const nl: Record<keyof typeof en, string> = {
   'j3d.camera': 'Camera',
   'j3d.side': 'Opzij',
   'j3d.judge': 'Schuin',
+  'j3d.face': 'Dichtbij',
   'j3d.above': 'Van boven',
   'j3d.blade': 'IJzers',
   'j3d.drag': 'Sleep over het beeld om rond te kijken.',

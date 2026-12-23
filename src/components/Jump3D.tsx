@@ -95,7 +95,7 @@ export function Jump3D({ jump, turns, takeoff, landing, toe, rotCall, edgeCall, 
         label={t('j3d.camera')}
         value={camera}
         onChange={(v) => { if (v) { setCamera(v); view?.look(v); } }}
-        options={(['side', 'judge', 'above', 'blade'] as const).map((v) => ({ value: v, label: t(`j3d.${v}`), disabled: !timing }))}
+        options={(['side', 'judge', 'face', 'above', 'blade'] as const).map((v) => ({ value: v, label: t(`j3d.${v}`), disabled: !timing }))}
       />
       <div className="legend">
         <span><i className="sw" style={{ background: '#1674c4' }} />{t('anim.right')}</span>

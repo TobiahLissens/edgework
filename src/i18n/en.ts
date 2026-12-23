@@ -210,6 +210,7 @@ export const en = {
   'j3d.camera': 'Camera',
   'j3d.side': 'Side',
   'j3d.judge': 'Three-quarter',
+  'j3d.face': 'Close-up',
   'j3d.above': 'From above',
   'j3d.blade': 'Blades',
   'j3d.drag': 'Drag the picture to look around.',

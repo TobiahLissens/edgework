@@ -1,4 +1,4 @@
-export type CameraName = 'side' | 'judge' | 'above' | 'blade';
+export type CameraName = 'side' | 'judge' | 'face' | 'above' | 'blade';
 export type Jump3DCode = 'T' | 'S' | 'Lo' | 'F' | 'Lz' | 'A';
 export interface Jump3DOptions {
   jump: Jump3DCode;
