@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { mirrorEdge } from '../data/elements';
 import { useT } from '../i18n';
-import type { CameraName, Jump3DCode, Jump3DTiming, Jump3DView } from '../skater3d/skater3d';
+import type { Jump3DCode, Jump3DTiming, Jump3DView } from '../skater3d/skater3d';
 import { AnimControls, useAnimClock } from './AnimControls';
-import { Segmented } from './Segmented';
 import type { EdgeCall, RotationCall } from '../lib/sov';
 
 /** Turns missing at touchdown for each call: a clear example of the call, not its limit. */
@@ -36,21 +35,20 @@ export function Jump3D({ jump, turns, takeoff, landing, toe, rotCall, edgeCall, 
   const revsEl = useRef<HTMLSpanElement>(null);
   const [view, setView] = useState<Jump3DView | null>(null);
   const [timing, setTiming] = useState<Jump3DTiming | null>(null);
-  const [camera, setCamera] = useState<CameraName | ''>('side');
   const fail = useRef(onFail);
   fail.current = onFail;
+  const first = useRef({ jump, turns });
 
   useEffect(() => {
     let gone = false;
     let made: Jump3DView | undefined;
     const lost = () => { if (!gone) fail.current(); };
     import('../skater3d/skater3d')
-      .then((m) => (gone ? undefined : m.createView(host.current!, { onLost: lost })))
+      .then((m) => (gone ? undefined : m.createView(host.current!, { onLost: lost, first: first.current })))
       .then((v) => {
         if (!v) return;
         if (gone) return v.destroy();
         made = v;
-        v.onDrag(() => setCamera(''));
         setView(v);
       })
       .catch(lost);
@@ -91,12 +89,6 @@ export function Jump3D({ jump, turns, takeoff, landing, toe, rotCall, edgeCall, 
         <span ref={revsEl} className="stage3d-tag end" />
       </div>
       <AnimControls clock={clock} />
-      <Segmented<CameraName | ''>
-        label={t('j3d.camera')}
-        value={camera}
-        onChange={(v) => { if (v) { setCamera(v); view?.look(v); } }}
-        options={(['side', 'judge', 'face', 'above', 'blade'] as const).map((v) => ({ value: v, label: t(`j3d.${v}`), disabled: !timing }))}
-      />
       <div className="legend">
         <span><i className="sw" style={{ background: '#1674c4' }} />{t('anim.right')}</span>
         <span><i className="sw" style={{ background: '#c2185b' }} />{t('anim.left')}</span>

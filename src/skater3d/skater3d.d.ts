@@ -1,4 +1,3 @@
-export type CameraName = 'side' | 'judge' | 'face' | 'above' | 'blade';
 export type Jump3DCode = 'T' | 'S' | 'Lo' | 'F' | 'Lz' | 'A';
 export interface Jump3DOptions {
   jump: Jump3DCode;
@@ -15,8 +14,6 @@ export interface Jump3DTiming { start: number; end: number; air: number; pre: nu
 export interface Jump3DView {
   set(o: Jump3DOptions): Promise<Jump3DTiming | null>;
   show(at: number): number;
-  look(camera: CameraName): void;
-  onDrag(f: () => void): void;
   destroy(): void;
 }
-export function createView(host: HTMLElement, o?: { onLost?: () => void }): Promise<Jump3DView>;
+export function createView(host: HTMLElement, o?: { onLost?: () => void; first?: { jump: Jump3DCode; turns: number } }): Promise<Jump3DView>;
