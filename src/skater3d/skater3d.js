@@ -108,10 +108,6 @@ const NOISE = `float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.
 return mix(mix(mix(H(i),H(i+a.yxx),f.x),mix(H(i+a.xyx),H(i+a.yyx),f.x),f.y),mix(mix(H(i+a.xxy),H(i+a.yxy),f.x),mix(H(i+a.xyy),H(i+a.yyy),f.x),f.y),f.z); }
 vec3 bend(vec3 n, vec3 pos, float h, float face){ vec3 X = dFdx(pos), Y = dFdy(pos), a = cross(Y, n), b = cross(n, X); float d = dot(X, a) * face; vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(d) * n - g); }`;
 const WINE = '#6a0822', legs = { value: 0 }, FR = SK.face;
-/** Rhinestones: each sits in its own cell, tilted a little its own way so it flashes at its own moment. Returns 0..1 and tilts n. */
-const STONES = `float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-float gems(vec3 p, float per, float dens, float size, inout vec3 tilt){ vec3 c = floor(p * per), o = vec3(h3(c), h3(c + 7.), h3(c + 13.)) * .5 + .25, d = fract(p * per) - o; float far = fwidth(p.x * per) + fwidth(p.y * per) + fwidth(p.z * per), r = length(d);
-  float g = step(h3(c + 3.), dens) * (1. - smoothstep(size, size + .06 + far * .5, r)) * (1. - .5 * smoothstep(.2, .8, far)); if (g > .01) { float a = floor(atan(d.y, d.x + d.z) * 1.2732) ; tilt = (vec3(h3(c + 21.), h3(c + 34.), h3(c + 55.)) - .5) * .9 + (vec3(h3(c + a), h3(c - a), h3(c + 2. * a)) - .5) * .7; } return g; }`;
 const skin = new THREE.MeshPhysicalMaterial({ map: tex('skin.jpg'), roughness: .5, sheen: 1, sheenRoughness: .45, sheenColor: '#ffffff', envMapIntensity: .55, color: '#f8e4da' });
 const faceMap = tex('face.jpg');
 skin.customProgramCacheKey = () => 'skin';
@@ -119,45 +115,34 @@ skin.onBeforeCompile = sh => {                                  // dress, tights
   Object.assign(sh.uniforms, { legs, cuffY: { value: J.footL[1] + .1 }, wine: { value: new THREE.Color(WINE) }, wr: { value: V(...J.handL) }, el: { value: V(...J.foreL) }, faceMap: { value: faceMap }, fr: { value: new THREE.Vector4(...FR) } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vR; uniform float legs, cuffY; uniform vec3 wine, wr, el; uniform sampler2D faceMap; uniform vec4 fr; float cloth, mesh, stone, tightK, skinK; vec3 tiltG;
-${NOISE}
-${STONES}`)
+varying vec3 vR; uniform float legs, cuffY; uniform vec3 wine, wr, el; uniform sampler2D faceMap; uniform vec4 fr; float cloth, tightK, skinK;
+${NOISE}`)
   .replace('#include <map_fragment>', `vec4 texB = texture2D(map, vMapUv); vec2 fu = vec2((vMapUv.x - fr.x) / (fr.z - fr.x), 1. - ((1. - vMapUv.y) - fr.y) / (fr.w - fr.y)); vec4 texF = texture2D(faceMap, fu);
 diffuseColor *= vR.y > 1.40 && fu.x > 0. && fu.y > 0. && fu.y < 1. ? texF : texB;
 { if (vR.y < cuffY) discard;                                 // the foot and ankle sit inside the boot
-  float ax = abs(vR.x), e = fwidth(vR.y) + .0006, front = smoothstep(-.045, .03, vR.z), wide = max(ax - .05, 0.);
-  // Neckline of the sheer yoke, the edge of the velvet below it (a sweetheart in front, a low back), and the leg line
-  float neck = mix(1.345, 1.36, front) + 26. * wide * wide, bodice = mix(1.135 + 9. * ax * ax, 1.262 + .034 * exp(-pow((ax - .072) / .042, 2.)) + .10 * smoothstep(.10, .17, ax), front), hem = .80 + .40 * ax;
-  vec3 q = vec3(ax, vR.y, vR.z); float cuff = dot(q - wr, normalize(wr - el)), arm = smoothstep(.150, .156, ax + (vR.y - 1.30) * .35) * step(.84, vR.y), A = step(.2, ax) * step(.84, vR.y); arm = max(arm, step(.2, ax) * step(.84, vR.y));
-  float under = 1. - smoothstep(neck - e, neck + e, vR.y), dn = smoothstep(hem - e, hem + e, vR.y), sleeve = 1. - smoothstep(-.012 - e, -.012 + e, cuff); if (vR.y < .78 && ax < .2) dn = 0.;
-  float whole = mix(under * dn, sleeve, A), velvet = (1. - smoothstep(bodice - e, bodice + e, vR.y)) * dn * (1. - arm);
-  // Hems: a narrow rolled edge at the neck, the cuffs and along the velvet
-  float edge = max(1. - smoothstep(.0028, .0028 + e, abs(neck - .003 - vR.y)) - A, (1. - smoothstep(.003, .003 + e, abs(cuff + .015))) * A); edge = clamp(edge, 0., 1.) * whole; float seam = (1. - smoothstep(.0022, .0022 + e, abs(bodice - vR.y))) * (1. - arm) * dn;
-  mesh = whole * (1. - velvet) * (1. - edge); cloth = whole - mesh;
-  skinK = 1. - whole; tightK = (1. - whole) * (1. - A) * step(vR.y, .93); skinK -= tightK;
+  float ax = abs(vR.x), e = fwidth(vR.y) + .0006, front = smoothstep(-.045, .03, vR.z);
+  // A plain scoop neck, a little lower at the back, and the leg line
+  float hole = length(vec2(ax / .077, max(1.43 - vR.y, 0.) / mix(.150, .088, smoothstep(-.10, .07, vR.z)))), en = fwidth(hole) + .004, hem = .80 + .40 * ax;
+  vec3 q = vec3(ax, vR.y, vR.z); float cuff = dot(q - wr, normalize(wr - el)), A = step(.2, ax) * step(.84, vR.y);
+  float under = smoothstep(1. - en, 1. + en, hole) * step(vR.y, 1.47), dn = smoothstep(hem - e, hem + e, vR.y), sleeve = 1. - smoothstep(-.012 - e, -.012 + e, cuff); if (vR.y < .78 && ax < .2) dn = 0.;
+  cloth = mix(under * dn, sleeve, A);
+  // Hems: a narrow stitched edge at the neck and the cuffs
+  float hems = max((1. - smoothstep(.028, .028 + en, abs(hole - 1.028))) * (1. - A), (1. - smoothstep(.003, .003 + e, abs(cuff + .015))) * A) * cloth;
+  skinK = 1. - cloth; tightK = skinK * (1. - A) * step(vR.y, .93); skinK -= tightK;
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.60, .35, .225), diffuseColor.rgb, .15), tightK);
   diffuseColor.rgb = mix(diffuseColor.rgb, vR.x > 0. ? vec3(.54, .01, .09) : vec3(.01, .16, .55), tightK * legs);
   diffuseColor.rgb *= mix(1., mix(.45, 1., smoothstep(.87, .70, vR.y)), tightK);          // shade under the skirt
-  // Sheer mesh: skin shows through where you look straight at it, thread closes up towards the outline
-  float look = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), sheer = clamp(.40 + .55 * look * look + .22 * seam + .16 * (1. - smoothstep(0., .05, vR.y - bodice)) * (1. - arm), 0., 1.);
-  diffuseColor.rgb = mix(diffuseColor.rgb, wine * 1.25, mesh * sheer);
-  float nap = n3(vR * 260.), drape = n3(vec3(vR.x * 9. + vR.y * 16., vR.y * 30. - ax * 34., vR.z * 9.)); diffuseColor.rgb = mix(diffuseColor.rgb, wine * (.62 + .2 * nap + .42 * drape) * (1. - .45 * (1. - smoothstep(0., .0022, abs(ax - .058 - .16 * pow(abs(vR.y - 1.08), 1.3)))) * step(.99, vR.y)), cloth);
-  // Rhinestones: thick along the edges, thinning out over the yoke and sleeves, and a spray across the bodice to the hip
-  float spray = exp(-pow((vR.x + .085 - (vR.y - 1.02) * .52 - .018 * sin(vR.y * 21.)) / .022, 2.)) * front * smoothstep(1.0, 1.08, vR.y), close = exp(-abs(vR.y - bodice) * 34.) * (1. - arm), armF = arm * (.02 + .17 * smoothstep(.36, .16, ax));
-  float dens = clamp(.42 * spray + .42 * close + armF + .015 * (1. - arm), 0., .7) * step(1., vR.y + arm); tiltG = vec3(0.);
-  float s1 = gems(vR, 100., dens * .7, .125, tiltG), s2 = gems(vR + 3.7, 170., dens * .8, .15, tiltG); vec3 tl = vec3(0.); float s3 = gems(vR * vec3(1., 1., 1.) + 1.3, 190., .85, .24, tl) * max(edge * (1. - A), seam); if (s3 > .2) tiltG = tl;
-  stone = whole * clamp(max(max(s1, s2), s3), 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .88, .90), stone); }`)
+  float drape = n3(vec3(vR.x * 9. + vR.y * 16., vR.y * 30. - ax * 34., vR.z * 9.)); diffuseColor.rgb = mix(diffuseColor.rgb, wine * (.98 + .10 * n3(vR * 260.) + .22 * drape) * (1. - .28 * hems), cloth); }`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 { float lips = smoothstep(.10, .24, diffuseColor.r - diffuseColor.g * 1.35 - .12) * step(1.54, vR.y) * step(vR.y, 1.575) * step(.09, vR.z), shine = exp(-pow(abs(vR.x) / .012, 2.)) * step(1.57, vR.y) * step(.1, vR.z) + .5 * exp(-pow((abs(vR.x) - .045) / .014, 2.) - pow((vR.y - 1.597) / .008, 2.));
-  roughnessFactor = roughnessFactor + .10 * (n3(vR * 160.) - .5) - .10 * shine; roughnessFactor = mix(roughnessFactor, .30, lips); roughnessFactor = mix(roughnessFactor, .42, tightK); roughnessFactor = mix(roughnessFactor, .55, mesh); roughnessFactor = mix(roughnessFactor, .86, cloth); roughnessFactor = mix(roughnessFactor, .09, stone); }`)
+  roughnessFactor = roughnessFactor + .10 * (n3(vR * 160.) - .5) - .10 * shine; roughnessFactor = mix(roughnessFactor, .30, lips); roughnessFactor = mix(roughnessFactor, .42, tightK); roughnessFactor = mix(roughnessFactor, .78, cloth); }`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ float w = smoothstep(.98, 1.03, vR.y) * (1. - smoothstep(1.10, 1.20, vR.y)), far = smoothstep(4.5, 1.2, length(vViewPosition)), near = smoothstep(1.6, .6, length(vViewPosition)); float ell = exp(-pow(length(vec3(abs(vR.x), vR.y, vR.z) - el) * 11., 2.)), fab = cloth + mesh;
+{ float w = smoothstep(.98, 1.03, vR.y) * (1. - smoothstep(1.10, 1.20, vR.y)), far = smoothstep(4.5, 1.2, length(vViewPosition)), near = smoothstep(1.6, .6, length(vViewPosition)); float ell = exp(-pow(length(vec3(abs(vR.x), vR.y, vR.z) - el) * 11., 2.));
   float gather = n3(vec3(vR.x * 9. + vR.y * 16., vR.y * 30. - abs(vR.x) * 34., vR.z * 9.));
-  float h = cloth * .0058 * gather * (.4 + w) + mesh * .003 * n3(vR * vec3(14., 46., 14.)) * (.2 + 1.8 * ell) + mesh * .00016 * (1. - smoothstep(.5, 1.2, fwidth(vR.x + vR.y) * 2600.)) * (sin((vR.x + vR.y) * 2600.) * sin((vR.x - vR.y) * 2600.)) + skinK * (.00012 * far * n3(vR * 520.) + .00010 * near * n3(vR * 1500.));
-  vec3 flatN = normal; normal = bend(normal, -vViewPosition, h, faceDirection); if (any(isnan(normal)) || dot(normal, normal) < .5) normal = flatN; if (stone > .2) normal = normalize(flatN + tiltG); }`)
-  .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.sheenColor = (vec3(.09, .045, .032) * (skinK + tightK * 1.6) + vec3(.62, .07, .14) * cloth + vec3(.26, .04, .07) * mesh) * (1. - stone); material.sheenRoughness = mix(.45, .30, cloth);')
-  .replace('#include <lights_physical_pars_fragment>', lit('clamp((raw + WR3) / (1. + WR3), 0., 1.)').replace(/WR3/g, '(vec3(.38, .14, .075) * (1. - cloth) * (1. - .6 * mesh))'))
-  .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = stone * .85;');
+  float h = cloth * (.0045 * gather * (.4 + w) + .003 * n3(vR * vec3(14., 46., 14.)) * (.2 + 1.8 * ell)) + skinK * (.00012 * far * n3(vR * 520.) + .00010 * near * n3(vR * 1500.));
+  vec3 flatN = normal; normal = bend(normal, -vViewPosition, h, faceDirection); if (any(isnan(normal)) || dot(normal, normal) < .5) normal = flatN; }`)
+  .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.sheenColor = (vec3(.09, .045, .032) * (skinK + tightK * 1.6) + vec3(.26, .04, .07) * cloth); material.sheenRoughness = .45;')
+  .replace('#include <lights_physical_pars_fragment>', lit('clamp((raw + WR3) / (1. + WR3), 0., 1.)').replace(/WR3/g, '(vec3(.38, .14, .075) * (1. - cloth))'));
 };
 const M_ = {}; M_.body = part('body', skin);
 { const m = new THREE.MeshPhysicalMaterial({ map: tex('eyes.png'), alphaTest: .5, roughness: .09, envMapIntensity: .75, color: '#efe9e6' }), sock = J.eyeL;
@@ -167,7 +152,7 @@ const M_ = {}; M_.body = part('body', skin);
 { const m = new THREE.MeshStandardMaterial({ map: tex('brows.png'), transparent: true, opacity: .78, depthWrite: false, roughness: .9 }); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vec3(.205, .115, .055);'); }; part('brows', m, false); }
 { const m = new THREE.MeshStandardMaterial({ map: tex('lashes.png'), color: '#1c120d', roughness: .9, alphaTest: .02, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: .4 }); part('lashes', m, false); }
 
-// Hair: dark blonde at the root, lighter towards the ends. Light runs along a hair instead of bouncing off a flat surface.
+// Hair: brown, darker at the root, lighter towards the ends. Light runs along a hair instead of bouncing off a flat surface.
 const TIE = V(...J.tie), WAY = V(0, .42, -1).normalize();
 const hairM = (cap) => { const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .55, envMapIntensity: .38, side: THREE.DoubleSide, transparent: cap, alphaToCoverage: !cap });
   m.customProgramCacheKey = () => 'hair' + cap; m.onBeforeCompile = sh => { sh.uniforms.tie = { value: TIE };
@@ -175,14 +160,14 @@ const hairM = (cap) => { const m = new THREE.MeshStandardMaterial({ color: '#fff
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vR, vT, vS; uniform vec3 tie; vec3 gT; float shift, shade; ${NOISE}`)
     .replace('#include <map_fragment>', cap ? `{ vec3 v = vR - tie; float r = length(v), a = atan(v.x, v.y * .75 - v.z * .65), f = fwidth(a * 330.); vec3 wob = vec3(a * 6., r * 14., 3.); a += .035 * (n3(wob) - .5) * smoothstep(.02, .1, r); float s1 = n3(vec3(a * 30., r * 12., 1.)), s2 = mix(n3(vec3(a * 230., r * 30., 5.)), .5, smoothstep(.5, 2., f)), s3 = mix(n3(vec3(a * 760., r * 40., 9.)), .5, smoothstep(.25, 1., f)), s = .5 + .17 * (s1 - .5) + .55 * (s2 - .5) + .60 * (s3 - .5);
   float al = smoothstep(.0, .0075, vS.y - .0095 * (s3 * .62 + s2 * .38) + .0022); if (al < .04) discard; diffuseColor.a = al;
-  shade = s; diffuseColor.rgb = mix(vec3(.30, .175, .078), vec3(.74, .50, .255), smoothstep(.18, .82, s)) * mix(.80, 1., smoothstep(.0, .03, vS.y)) * mix(.62, 1., smoothstep(.018, .05, r)); }`
+  shade = s; diffuseColor.rgb = mix(vec3(.024, .0125, .0075), vec3(.098, .053, .030), smoothstep(.18, .82, s)) * mix(.80, 1., smoothstep(.0, .03, vS.y)) * mix(.62, 1., smoothstep(.018, .05, r)); }`
      : `{ float id = vS.z, u = vS.y, x = vS.x; float f = fwidth(x) * 7., s2 = mix(n3(vec3(x * 7. + id * 91., u * 2.5, id * 17.)), .5, smoothstep(.7, 2.2, f)); float gap = n3(vec3(x * 5. + id * 53., u * 1.7, id * 31.));
   float al = smoothstep(1., .72, abs(x)) * smoothstep(.16 + .5 * smoothstep(.55, 1., u), .42 + .5 * smoothstep(.55, 1., u), gap + .28); if (al < .3) discard; al = smoothstep(.3, .75, al); diffuseColor.a = al;
-  shade = .55 * s2 + .45 * fract(id * 7.31); diffuseColor.rgb = mix(vec3(.27, .15, .062), vec3(.82, .57, .29), smoothstep(.12, .85, shade)) * mix(.74, 1.1, smoothstep(0., .7, u)) * mix(.58, 1., smoothstep(.45, .95, length(vT))); }   // deeper in the tail is darker`)
+  shade = .55 * s2 + .45 * fract(id * 7.31); diffuseColor.rgb = mix(vec3(.022, .0115, .0070), vec3(.082, .044, .025), smoothstep(.12, .85, shade)) * mix(.74, 1.1, smoothstep(0., .7, u)) * mix(.58, 1., smoothstep(.45, .95, length(vT))); }   // deeper in the tail is darker`)
     .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\ngT = normalize(vT - normal * dot(vT, normal) * .85); shift = (shade - .5) * .55; ${cap ? 'normal = normalize(normal + cross(normal, gT) * (shade - .5) * .55);' : ''}`)
     .replace('#include <lights_physical_pars_fragment>', lit('vec3(clamp((raw + .35) / 1.35, 0., 1.))')
       .replace(/reflectedLight\.directSpecular \+= plain \* BRDF_GGX\( directLight\.direction, geometryViewDir, geometryNormal, material \);/, `{ vec3 hv = normalize(directLight.direction + geometryViewDir); float d1 = dot(normalize(gT + geometryNormal * (shift - .08)), hv), d2 = dot(normalize(gT + geometryNormal * (shift + .16)), hv); float k1 = pow(max(0., 1. - d1 * d1), 70.), k2 = pow(max(0., 1. - d2 * d2), 18.); float lit = clamp(raw * 1.6 + .35, 0., 1.);
-      reflectedLight.directSpecular += directLight.color * lit * (vec3(.12, .108, .09) * k1 + vec3(.20, .125, .052) * k2 * (.5 + shade)); }`)); }; return m; };
+      reflectedLight.directSpecular += directLight.color * lit * (vec3(.055, .047, .040) * k1 + vec3(.044, .026, .016) * k2 * (.5 + shade)); }`)); }; return m; };
 part('hair', hairM(true));
 const headG = new THREE.Group(); body.add(headG);              // things that sit on the head, in the head's own rest coordinates
 { const band = new THREE.Mesh(new THREE.TorusGeometry(.0135, .0055, 10, 26), new THREE.MeshPhysicalMaterial({ color: WINE, roughness: .8, sheen: 1, sheenColor: '#9a1c38', sheenRoughness: .35 })); band.position.copy(TIE).addScaledVector(WAY, .017); band.quaternion.setFromUnitVectors(V(0, 0, 1), WAY); band.castShadow = true; headG.add(band); }
@@ -201,11 +186,6 @@ function comb(h) {
     if (j) d.copy(c).sub(prev).normalize(); else d.copy(dir); prev.copy(c); w.copy(d).cross(o).normalize().multiplyScalar(L.w * (1 - .55 * j / (TR - 1))); for (const s of [-1, 1]) { P[i] = c.x + w.x * s; P[i + 1] = c.y + w.y * s; P[i + 2] = c.z + w.z * s; Q[i] = o.x; Q[i + 1] = o.y; Q[i + 2] = o.z; T[i] = d.x * deep; T[i + 1] = d.y * deep; T[i + 2] = d.z * deep; i += 3; } } });
   for (const k of ['position', 'normal', 'tan']) tailG.attributes[k].needsUpdate = true;
 }
-{ // Loose little hairs that escaped the brush
-  const src = body.children.find(o => o.isSkinnedMesh && o.geometry.attributes.uv && o.geometry.attributes.position.count === SK.parts.hair.pos[1] / 3).geometry, P = src.attributes.position, Nn = src.attributes.normal, U = src.attributes.uv, n = 50, g = ribbons(n, 7), A = g.attributes; let i = 0, made = 0;
-  while (made < n) { const v = Math.floor(rnd() * P.count), e = U.getY(v); if (e < .001 || e > .006) continue; made++; const p = V(P.getX(v), P.getY(v), P.getZ(v)), up = V(Nn.getX(v), Nn.getY(v), Nn.getZ(v)).normalize(), go = TIE.clone().sub(p); go.addScaledVector(up, -go.dot(up)).normalize().applyAxisAngle(up, (rnd() - .5) * .7); const len = .014 + .03 * rnd(), rise = .0012 + .0045 * rnd() * rnd(), w = go.clone().cross(up).multiplyScalar(.00011);
-    for (let j = 0; j < 7; j++) { const u = j / 6, c = p.clone().addScaledVector(go, len * u).addScaledVector(up, .0006 + rise * Math.sin(u * 2.6) - u * u * len * len * 4.5); for (const s of [-1, 1]) { A.position.setXYZ(i, c.x + w.x * s, c.y + w.y * s, c.z + w.z * s); A.normal.setXYZ(i, up.x, up.y, up.z); A.tan.setXYZ(i, go.x, go.y, go.z); i++; } } }
-  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#e2bb84', emissive: '#5a4022', roughness: .6, side: THREE.DoubleSide, envMapIntensity: .4 })); o.frustumCulled = false; headG.add(o); }
 
 // Boots: stacked outlines from sole to cuff [height, toe, heel, half width]
 const FT = {}, leather = new THREE.MeshPhysicalMaterial({ color: '#f6f4ef', roughness: .34, clearcoat: .35, clearcoatRoughness: .4 }), heelM = mat('#5b3423', .5), steel = new THREE.MeshStandardMaterial({ color: '#c3cbd3', roughness: .18, metalness: 1 }), lace = mat('#cbc3b4', .8);
@@ -246,15 +226,13 @@ const { NA, NS } = SKIRT, FA = NA * 2, FS = NS * 2, hipR = new Float32Array(NA +
 const GD = 9, girths = new Float32Array(48 * GD); { const p = M_.body.geometry.attributes.position, by = 1.0 - J.pelvis[1]; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i) + .01, d = (1.0 - y) / .02; if (d < -.6 || d > GD - .4 || Math.abs(x) > .2) continue; const a = (Math.atan2(x, z) / (2 * Math.PI) + 1) % 1 * 48, r = Math.hypot(x, z); for (let e = -1; e <= 1; e++) for (let q = -2; q <= 2; q++) { const k = Math.round(d) + e; if (k < 0 || k >= GD) continue; const j = k * 48 + (Math.round(a) + q + 48) % 48; girths[j] = Math.max(girths[j], r); } } }
 const girth = (a, d) => { const k = d / .02; if (k < -.5 || k > GD - 1) return 0; const x = (a / (2 * Math.PI) + 1) % 1 * 48, i = Math.floor(x), u = x - i, r = Math.max(0, Math.round(k)) * 48; return girths[r + i % 48] * (1 - u) + girths[r + (i + 1) % 48] * u; };
 const skirt = new THREE.Mesh(skG, new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: .72, sheen: 1, sheenColor: '#6a1022', sheenRoughness: .4, side: THREE.DoubleSide, envMapIntensity: .55 }));
-skirt.material.onBeforeCompile = sh => {                       // chiffon: deeper at the waist, lighter at the hem, and light falls through it
-  sh.uniforms.wine = { value: new THREE.Color(WINE) }; sh.uniforms.rose = { value: new THREE.Color('#c0304c') };
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCl; varying vec3 vC3; uniform vec3 wine, rose; float stone; vec3 tiltG; ${NOISE} ${STONES}`)
-  .replace('#include <map_fragment>', `{ float u = vCl.y, thread = n3(vec3(vCl * vec2(900., 160.), 1.)), ed = fwidth(u); diffuseColor.rgb = mix(wine * .85, rose, .72 * smoothstep(.10, 1.05, u + .08 * (n3(vec3(vCl.x * 40., u * 3., 2.)) - .5))) * (.93 + .14 * thread) * (gl_FrontFacing ? 1. : .72); diffuseColor.rgb *= mix(1., .7, smoothstep(.978 - ed, .985, u) * .6);
-  tiltG = vec3(0.); float dens = .30 * exp(-u * 6.) + .30 * exp(-(1. - u) * 22.) + .006; stone = gl_FrontFacing ? gems(vC3, 110., dens, .13, tiltG) : 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .88, .90), stone); }`)
-  .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .09, stone);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = stone * .85;')
-  .replace('#include <normal_fragment_maps>', `{ float a = vCl.x * 6.2832; vec3 q = vec3(sin(a) * 26., vCl.y * 2., cos(a) * 26.), flatN = normal; normal = bend(normal, -vViewPosition, .0022 * smoothstep(0., .25, vCl.y) * n3(q), faceDirection); if (any(isnan(normal)) || dot(normal, normal) < .5) normal = flatN; if (stone > .2) normal = normalize(flatN + tiltG); }`)
-  .replace('#include <lights_physical_pars_fragment>', lit('dotNL + vec3(.46, .30, .30) * max(0., -raw) * (1. - stone)'));
-  sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCl = around; { float a = around.x * 6.2832, r = .13 + around.y * .2; vC3 = vec3(sin(a) * r, around.y * .29, cos(a) * r); }').replace('#include <common>', '#include <common>\nattribute vec2 around; varying vec2 vCl; varying vec3 vC3;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 nearer = projectionMatrix * (mvPosition + vec4(0., 0., .022 * smoothstep(-.02, .1, around.y), 0.)); gl_Position.z = nearer.z / nearer.w * gl_Position.w;'); };
+skirt.material.onBeforeCompile = sh => {                       // the same plain fabric, thin enough to let a little light through
+  sh.uniforms.wine = { value: new THREE.Color(WINE) };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCl; uniform vec3 wine; ${NOISE}`)
+  .replace('#include <map_fragment>', `{ float u = vCl.y, ed = fwidth(u); diffuseColor.rgb = wine * (1.02 + .12 * n3(vec3(vCl * vec2(900., 160.), 1.)) + .16 * u) * (gl_FrontFacing ? 1. : .72) * mix(1., .78, smoothstep(.975 - ed, .982, u)); }`)
+  .replace('#include <normal_fragment_maps>', `{ float a = vCl.x * 6.2832; vec3 q = vec3(sin(a) * 26., vCl.y * 2., cos(a) * 26.), flatN = normal; normal = bend(normal, -vViewPosition, .0022 * smoothstep(0., .25, vCl.y) * n3(q), faceDirection); if (any(isnan(normal)) || dot(normal, normal) < .5) normal = flatN; }`)
+  .replace('#include <lights_physical_pars_fragment>', lit('dotNL + vec3(.32, .20, .20) * max(0., -raw)'));
+  sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCl = around;').replace('#include <common>', '#include <common>\nattribute vec2 around; varying vec2 vCl;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 nearer = projectionMatrix * (mvPosition + vec4(0., 0., .022 * smoothstep(-.02, .1, around.y), 0.)); gl_Position.z = nearer.z / nearer.w * gl_Position.w;'); };
 skirt.castShadow = skirt.receiveShadow = true; skirt.frustumCulled = false; body.add(skirt);
 // The waistband is stitched to the body: each point follows the nearest bit of skin
 const band = []; { const g = M_.body.geometry.attributes.position; for (let a = 0; a < NA; a++) { const h = a / NA * Math.PI * 2, x = Math.sin(h) * hipR[a], z = Math.cos(h) * hipR[a] - .01; let best = 9, at = 0; for (let i = 0; i < g.count; i++) { const d = Math.hypot(g.getX(i) - x, (g.getY(i) - 1.0) * 1.5, g.getZ(i) - z); if (d < best) { best = d; at = i; } } band.push([at, V(x - g.getX(at), 1.0 - g.getY(at), z - g.getZ(at))]); } }
