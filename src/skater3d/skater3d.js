@@ -47,7 +47,7 @@ const sketch = (w, h, f, srgb = true) => { const c = document.createElement('can
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = a => a[Math.floor(rnd() * a.length)];
 scene.add(new THREE.HemisphereLight('#f4f8ff', '#b4c6d8', .5));
 const lampAt = (c, i, map, soft) => { const l = new THREE.DirectionalLight(c, i); l.castShadow = true; l.shadow.mapSize.set(map, map); l.shadow.radius = soft; l.shadow.bias = -.0004; l.shadow.normalBias = .012; Object.assign(l.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 18 }); scene.add(l, l.target); return l; };
-const sun = lampAt('#fff3e4', 2.5, 2048, 6), sun2 = lampAt('#dce9ff', .95, 1024, 7), rim = new THREE.DirectionalLight('#eaf2ff', .8); scene.add(rim, rim.target);
+const sun = lampAt('#fff3e4', 2.5, 2048, 9), sun2 = new THREE.DirectionalLight('#dce9ff', .95), rim = new THREE.DirectionalLight('#eaf2ff', .8); scene.add(sun2, sun2.target, rim, rim.target);   // one shadow only: a second one looks like a stain
 const crowd = sketch(1024, 256, (c, w, h) => { c.fillStyle = '#0b101b'; c.fillRect(0, 0, w, h); const rows = 13;
   for (let r = 0; r < rows; r++) { const y = (r + .5) * h / rows, dim = .28 + .5 * r / rows; c.fillStyle = `rgba(30,42,66,${dim})`; c.fillRect(0, y + 9, w, 5);
     for (let x = rnd() * 9; x < w; x += 9.5 + rnd() * 2) { if (rnd() < .13 || Math.abs((x % 256) - 128) < 7) continue; const e = rnd() * 3 - 1.5; c.globalAlpha = dim; c.fillStyle = any(['#28324a', '#3a2230', '#4b4f5a', '#1c2433', '#6d2430', '#8d929c', '#23405f', '#51463c', '#b9bdc4']); c.beginPath(); c.ellipse(x, y + 5 + e, 4.6, 6, 0, 0, 7); c.fill(); c.fillStyle = any(['#d8a88a', '#c08a6a', '#8a5a40', '#e2b89c', '#5b3a2a']); c.beginPath(); c.ellipse(x + rnd() - .5, y - 3 + e, 2.3, 2.9, 0, 0, 7); c.fill(); c.fillStyle = any(['#1a120e', '#3a2618', '#6b4a2c', '#15151a']); c.beginPath(); c.ellipse(x, y - 4.8 + e, 2.5, 1.9, 0, 0, 7); c.fill(); c.globalAlpha = 1; } }
@@ -74,7 +74,7 @@ const iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .34, envMa
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mir; uniform vec2 under; varying vec4 vMir; varying vec3 vWp; vec3 cut;')
   // Two sizes of the same marks, turned against each other, so no pattern shows
   .replace('#include <map_fragment>', `vec2 q = vWp.xz; vec3 near = texture2D(map, q / 3.1).rgb, wide = texture2D(map, mat2(.8, .6, -.6, .8) * q / 8.3 + .37).rgb; cut = min(near + wide * .8, 1.);
-  diffuseColor.rgb = vec3(mix(.70, .82, smoothstep(.1, .75, cut.b * .6))); diffuseColor.rgb *= 1. - cut.g * .26; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), cut.r * .6);`)
+  diffuseColor.rgb = vec3(mix(.755, .80, smoothstep(.1, .75, cut.b * .6))); diffuseColor.rgb *= 1. - cut.g * .26; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), cut.r * .6);`)
   .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = min(1., roughness + .10 * cut.b + .4 * max(cut.r, cut.g));')
   .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
 { vec2 m = vMir.xy / vMir.w + (cut.rg - .15) * .006; float c = abs(normalize(cameraPosition - vWp).y), F = .10 + .34 * pow(1. - c, 2.6); vec3 sum = vec3(0.); float W = 0.;
@@ -367,7 +367,7 @@ function place() {
   const s = M.state(t); poseBody(s, s.pose); wedge.visible = t >= M.T && M.short > 0;
   const z = S.cw ? -s.z : s.z, d = cam.d * (camera.aspect < 1 ? 1.15 : 1), ty = cam.y + s.rise * (cam.y < .5 ? 1 : .35), tgt = V(s.x, ty, z);
   camera.position.set(tgt.x + d * Math.sin(cam.az) * Math.cos(cam.el), Math.max(.06, tgt.y + d * Math.sin(cam.el)), tgt.z + d * Math.cos(cam.az) * Math.cos(cam.el)); camera.lookAt(tgt);
-  aim.copy(tgt); sun.position.set(s.x - 3.2, 8, z + 4.4); sun2.position.set(s.x + 4.6, 7, z + 1.5); rim.position.set(s.x + 1, 5, z - 6); for (const l of [sun, sun2, rim]) l.target.position.set(s.x, .7, z);
+  aim.copy(tgt); sun.position.set(s.x - 1.5, 9, z + 2.6); sun2.position.set(s.x + 4.6, 7, z + 1.5); rim.position.set(s.x + 1, 5, z - 6); for (const l of [sun, sun2, rim]) l.target.position.set(s.x, .7, z);
 }
 const redraw = () => { dirty = true; if (!raf && alive && seen && M) raf = requestAnimationFrame(paint); };
 function paint() {
