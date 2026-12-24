@@ -4,6 +4,7 @@
 // World frame: x along the rink, z towards the judges, y up, middle of the ice at 0. Written for a counter-clockwise
 // skater; the page mirrors it. No three.js in here, so the tests can run it.
 import { build as buildJump, kit, D } from './movement.js';
+import { CROSS } from './crossovers.js';
 import { build as buildSpin, turnY, frame, aim, POSE, hang, arms, legIK, stand, BALL } from './spins.js';
 
 const { blend, BLADE, add, sub, mul, dot, cross, unit, on, off, clamp, smooth } = kit, TAU = Math.PI * 2, G = 9.81, STEP = 1 / 120;
@@ -125,8 +126,23 @@ const ARMS = {
   in: { L: [[.30, -.90, .34], [-.62, .50, .60]], R: [[-.30, -.90, .34], [.62, .50, .50]] }
 };
 const GLIDE = ['open', 'wide', 'open', 'liftL', 'open', 'reachR', 'wide', 'liftR', 'low', 'reachL'], DANCE = ['liftL', 'low', 'reachR', 'wide', 'both', 'heart', 'liftR', 'reachL', 'wide', 'low'];
-const MOVES = ['line', 'bauer', 'line', 'eagle'];
 const palmOf = d => { const pz = unit(d), px = unit(off([0, .45, .8], pz)); return [px, pz, cross(px, pz)]; };
+/** A moment u (0 to 1) of a crossover cycle, for a curve to the left (dir 1) or right (-1), before she leans into it. */
+function cross0(kind, u, dir) {
+  const { wave, off: away } = CROSS[kind], back = kind === 'back'; u -= Math.floor(u); const c = [], s = []; for (let k = 1; k * 2 < wave[0].length; k++) { c.push(Math.cos(TAU * k * u)); s.push(Math.sin(TAU * k * u)); }
+  let i = 0; const num = () => { const w = wave[i++]; let v = w[0]; for (let k = 0; k < c.length; k++) v += w[2 * k + 1] * c[k] + w[2 * k + 2] * s[k]; return v; }, vec = () => { const x = num(), y = num(), z = num(); return [x * dir, y, z]; };
+  const two = () => { const y = unit(vec()), z = unit(off(vec(), y)); return [cross(y, z), y, z]; }, r = { turn: num() * dir, h: num(), rise: 0, arm: {}, palm: {}, give: {}, ball: {}, boot: {}, hint: {}, firm: {} }, side = dir > 0 ? FOOT : ['R', 'L'];
+  for (const k of side) r.ball[k] = vec(); r.low = two(); r.rib = two(); r.head = two();
+  for (const k of side) { r.boot[k] = two(); r.hint[k] = vec(); r.arm[k] = [unit(vec()), unit(vec())]; const x = vec(), z = unit(vec()), px = unit(off(x, z)); r.palm[k] = [px, z, cross(px, z)]; r.give[k] = vec(); }
+  // On the ice or off it, with a short moment in which the blade comes down or leaves
+  side.forEach((k, n) => { const a = away[FOOT[n]]; let up = 0; if (a) { const L = (a[1] - a[0] + 1) % 1, q = (u - a[0] + 1) % 1; up = q < L ? smooth(q, 0, .06) * (1 - smooth(q, L - .06, L)) : 0; } r.firm[k] = 1 - up; r.ball[k][1] = Math.max(0, r.ball[k][1]) * up; });
+  // The arms are ours: the recorded skaters are warming down or already preparing a jump. The chest turns into the curve, the
+  // outside arm leads across the front and the inside arm lies along the circle behind.
+  { const a = (back ? -.3 : .42) * dir, q = Math.cos(a), w = Math.sin(a), m = back ? -dir : dir, inn = back ? side[1] : side[0], out = back ? side[0] : side[1]; r.rib = [add(mul(r.rib[0], q), r.rib[2], -w), r.rib[1], add(mul(r.rib[2], q), r.rib[0], w)];
+    r.arm[inn] = [[.88 * m, -.22, -.30], [.92 * m, 0, -.20]].map(unit); r.arm[out] = [[-.70 * m, -.18, .64], [-.50 * m, .04, .86]].map(unit); for (const k of FOOT) { r.palm[k] = palmOf(r.arm[k][1]); r.give[k] = [0, 0, 0]; } }
+  return r;
+}
+const MOVES = ['line', 'bauer', 'line', 'eagle'];
 const HELD = {}; for (const [k, P] of [['spiral', POSE.C], ['line', POSE.line]]) { const s = stand(P, 'L', 0), R = hang(P); HELD[k] = { P, ball: [-s.hip[0], -s.hip[2]], h: s.hip[1], free: add(R.an.R, on(P.boot.R, BALL)) }; }
 
 /** What a planned item becomes: jump codes, a spin, steps, or something to do while gliding. */
@@ -206,19 +222,23 @@ export async function buildProgram(o, rest = async () => {}) {
   const WIN = .42, strokes = [], turns = [], beat = o.bpm ? 60 / o.bpm : 0, pace = want => beat ? beat * Math.max(1, Math.round(want / beat)) : want, other = k => k === 'L' ? 'R' : 'L';
   const stretches = []; { let from = { t: 0, foot: 'L', back: 0, first: true }; for (const P of placed) { stretches.push([from, { t: P.a, foot: P.E.foot0, back: P.E.back0 }]); from = { t: P.b, foot: P.E.foot1, back: P.E.back1 }; } stretches.push([from, { t: stop, foot: 'R', back: 0, final: true }]); }
   let turnsSoFar = 0, moves = 0;
-  for (const [A, B] of stretches) { const run = [], a = A.first ? .5 : A.t + .38, b = B.final ? B.t - .8 : B.t - .28, T = b - a; const own = notes.filter(n => n.a < b && n.b > a);
+  for (const [A, B] of stretches) { const run = [], a = A.first ? .5 : A.t + .38, b = B.final ? B.t - .8 : B.t - .28, T = b - a; const own = notes.filter(n => n.a < b && n.b > a), span = B.t - A.t, ta = B.final ? A.t + Math.min(3, span * .3) : A.t + span * (.24 + .1 * ((turnsSoFar * 7) % 3)), tb = B.final ? B.t : B.t - (B.back && span > 11 ? 5.2 : 2.4);
     // Room enough and nothing planned: one long held edge on the way
     if (!own.length && T > 7.5 && !B.final && !A.first) { const m = (A.t + B.t) / 2 + .2; own.push({ a: m - 1.5, b: m + 1.5, kind: MOVES[moves++ % MOVES.length] }); }
+    // Crossovers wherever she follows a curve for long enough: backwards out of an element and into the next jump, forwards in between
+    if (span >= 6) for (const [x, y, back] of [[A.t + (A.first ? 2.6 : .7), ta - .25, A.back], [ta + .35, tb - .3, 0], [tb + .3, B.t - (B.final ? 1.6 : .95), B.back]]) {
+      const taken = own.filter(n => n.kind !== 'cross').map(n => [n.a - .5, n.b + .3]); let from = null, dir = 0;
+      for (let t = x; t <= y + .05; t += .05) { const l = tab(LEAN, t), d = Math.abs(l) > .05 ? Math.sign(l) : 0, ok = d && t < y && !taken.some(([p, q]) => t > p && t < q); if (from !== null && (!ok || d !== dir)) { if (t - from > 2.3) own.push({ a: from, b: Math.min(t - .05, from + 1.3 * 5 + .2), kind: 'cross', back, dir, need: dir > 0 ? 'L' : 'R' }); from = null; } if (ok && from === null) { from = t; dir = d; } } }
     // Boundaries, on the beat when the tempo is known
-    const cuts = []; if (T > .35) { let t = a; cuts.push(t); while (t < b) { const n = own.find(n => t >= n.a - .3 && t < n.b - .8), hold = n && n.kind !== 'steps' && n.kind !== 'glide'; if (hold) { const e = Math.min(n.b, n.a + 9, b); if (e - t > 2) { cuts.push([t, e, n.kind]); t = e; if (t < b - .4) cuts.push(t); continue; } } let s = pace(n ? .62 : .92); if (s < .42) s *= 2; let x = t + s; if (beat) { const g = ((x - (o.beat0 || 0)) / beat); x = (o.beat0 || 0) + Math.round(g) * beat; if (x - t < .4) x += beat; } if (x > b - .3) break; cuts.push(x); t = x; } }
-    let list = []; for (const c of cuts) list.push(Array.isArray(c) ? { t0: c[0], hold: c[2] } : { t0: c }); list = list.filter((s, i) => !(list[i + 1] && list[i + 1].t0 === s.t0));
+    const cuts = []; if (T > .35) { let t = a; cuts.push(t); while (t < b) { const n = own.find(n => t >= n.a - .3 && t < n.b - .8), hold = n && n.kind !== 'steps' && n.kind !== 'glide'; if (hold) { const e = Math.min(n.b, n.a + 9, b); if (e - t > 2) { cuts.push([t, e, n]); t = e; if (t < b - .4) cuts.push(t); continue; } } let s = pace(n ? .62 : .92); if (s < .42) s *= 2; let x = t + s; if (beat) { const g = ((x - (o.beat0 || 0)) / beat); x = (o.beat0 || 0) + Math.round(g) * beat; if (x - t < .4) x += beat; } if (x > b - .3) break; cuts.push(x); t = x; } }
+    let list = []; for (const c of cuts) list.push(Array.isArray(c) ? { t0: c[0], hold: c[2].kind, need: c[2].need, dir: c[2].dir, want: c[2].back } : { t0: c }); list = list.filter((s, i) => !(list[i + 1] && list[i + 1].t0 === s.t0));
     list = [{ t0: A.first ? -1 : A.t - WIN - .3, begin: true }, ...list]; if (A.first) list[0].still = true;
     // Feet alternate; a held position stands on the left. If the count does not come out, one glide is made longer.
-    const settle = () => { let f = A.foot; list[0].foot = f; for (let i = 1; i < list.length; i++) { f = other(f); if (list[i].hold && f !== 'L') return i; list[i].foot = f; } return f === B.foot || B.final ? 0 : -1; };
-    for (let guard = 0; guard < 12; guard++) { const r = settle(); if (!r) break; if (list.length === 1) { list.push({ t0: (A.t + B.t) / 2 }); continue; } if (r > 0) { if (r > 1) list.splice(r - 1, 1); else list.splice(1, 0, { t0: Math.max(A.t + .05, list[1].t0 - .4) }), list[2].t0 = Math.max(list[2].t0, list[1].t0 + .4); } else { let k = list.length - 1; while (k > 1 && list[k].hold) k--; if (list[k].hold) { list.push({ t0: lerp(list[k].t0, B.t, .8) }); } else list.splice(k, 1); } if (list.length === 1 && A.foot !== B.foot) list.push({ t0: (A.t + B.t) / 2 }); if (list.length === 1) break; }
+    const settle = () => { let f = A.foot; list[0].foot = f; for (let i = 1; i < list.length; i++) { f = other(f); if (list[i].hold && f !== (list[i].need || 'L')) return i; list[i].foot = f; } return f === B.foot || B.final ? 0 : -1; };
+    for (let guard = 0; guard < 40; guard++) { const r = settle(); if (!r) break; if (list.length === 1) { list.push({ t0: (A.t + B.t) / 2 }); continue; } if (r > 0) { if (r > 1 && list[r - 1].hold) list.splice(r, 0, { t0: list[r].t0 }), list[r + 1].t0 += .5; else if (r > 1) list.splice(r - 1, 1); else list.splice(1, 0, { t0: Math.max(A.t + .05, list[1].t0 - .4) }), list[2].t0 = Math.max(list[2].t0, list[1].t0 + .4); } else { let k = list.length - 1; const z = list[k], y = list[k - 1]; if (k > 1 && !z.hold && y.hold === 'cross' && z.t0 - y.t0 > 1.9) { z.t0 = Math.min(z.t0, B.t - .95); list.push({ t0: (z.t0 + B.t) / 2 }); continue; } while (k > 1 && list[k].hold) k--; if (list[k].hold) { list.push({ t0: lerp(list[k].t0, B.t, .8) }); } else list.splice(k, 1); } if (list.length === 1 && A.foot !== B.foot) list.push({ t0: (A.t + B.t) / 2 }); if (list.length === 1) break; }
     list.forEach((s, i) => { s.t1 = i < list.length - 1 ? list[i + 1].t0 : B.final ? B.t : B.t + WIN + .3; s.finish = i === list.length - 1; });
     // Forwards or backwards: she leaves an element backwards, comes round when there is room, and turns back in time.
-    const span = B.t - A.t; list.forEach((s, i) => { const m = s.t0; let back = A.back; if (i) { if (s.hold || B.final) back = m > A.t + Math.min(3, span * .3) || s.hold ? 0 : A.back; else if (span < 6) back = m > A.t + span * .45 ? B.back : A.back; else { const ta = A.t + span * (.22 + .1 * ((turnsSoFar * 7) % 3)), tb = B.t - 2.4; back = m < ta ? A.back : m < tb ? 0 : B.back; } } const n = own.find(n => n.kind === 'steps' && m >= n.a && m < n.b - 1.2); if (n && i) { const k = (i * 5 + 3) % 7; back = k < 3 ? 0 : 1; if (!s.finish && s.t1 - s.t0 > .5 && i % 9 === 5) { s.twizzle = 2; } s.dance = true; } if (s.finish && !B.final) back = B.back; s.back = back; });
+    list.forEach((s, i) => { const m = s.t0; let back = A.back; if (i) { if (s.hold === 'cross') back = s.want; else if (s.hold || B.final) back = m > ta || s.hold ? 0 : A.back; else if (span < 6) back = m > A.t + span * .45 ? B.back : A.back; else { back = m < ta ? A.back : m < tb ? 0 : B.back; } } const n = own.find(n => n.kind === 'steps' && m >= n.a && m < n.b - 1.2); if (n && i) { const k = (i * 5 + 3) % 7; back = k < 3 ? 0 : 1; if (!s.finish && s.t1 - s.t0 > .5 && i % 9 === 5) { s.twizzle = 2; } s.dance = true; } if (s.finish && !B.final) back = B.back; s.back = back; });
     turnsSoFar++; for (const s of list) strokes.push(s); if (B.final) strokes.push({ t0: B.t, t1: END + 5, foot: 'L', back: 0, still: true, finish: true, begin: true, last: true }); }
   strokes.sort((a, b) => a.t0 - b.t0);
   // A twizzle needs a longer glide on one foot: it takes over the next two strokes
@@ -228,7 +248,7 @@ export async function buildProgram(o, rest = async () => {}) {
   const f0 = strokes[0].back * Math.PI, facing = T => { let a = f0; for (const q of turns) { if (T <= q.t - q.d) break; a += q.by * ease((T - q.t + q.d) / (2 * q.d)); } return a; };
   strokes.forEach((s, i) => { const p = strokes[i - 1], n = strokes[i + 1], swap = p && p.face !== s.face - (s.twizzle || 0) * TAU, next = n && n.back !== s.back; s.on = s.t0 - (swap ? .03 : .09); s.off = s.t1 + (next ? .04 : .11); s.quick = next; });
   // Where each foot is set down and where it leaves, seen from the hips along her line: [to the left, ahead]
-  strokes.forEach((s, i) => { const mid = clamp((s.t0 + s.t1) / 2, 0, END), L = tab(LEAN, mid), side = (s.foot === 'L' ? 1 : -1) * (s.back ? -1 : 1), i0 = Math.sign(L) || 1, x = s.dance ? 0 : smooth(Math.abs(L), .045, .13), fw = s.back ? -1 : 1, inner = side === i0; s.x = x; s.side = side; s.lean = L;
+  strokes.forEach((s, i) => { const mid = clamp((s.t0 + s.t1) / 2, 0, END), L = tab(LEAN, mid), side = (s.foot === 'L' ? 1 : -1) * (s.back ? -1 : 1), i0 = Math.sign(L) || 1, x = 0, fw = s.back ? -1 : 1, inner = side === i0; s.x = x; s.side = side; s.lean = L;
     const line = [[side * .05, .10], [side * .085, .06], [side * .36, -.16]], over0 = inner ? [[i0 * .17, .05], [i0 * .05, .02], [-i0 * .24, -.14]] : [[i0 * .11, .19], [-i0 * .05, .06], [-i0 * .37, -.12]]; s.path = line.map((p, k) => mix(p, over0[k], x)); if (s.dance) s.path[2] = [side * .2, -.12]; if (s.twizzle) s.path = [[0, 0], [0, 0], [side * .1, -.05]]; if (s.finish) s.path[2] = s.path[1]; if (s.still) s.path = [[side * .11, .03], [side * .11, .03], s.last ? [side * .11, .03] : [side * .3, -.1]]; if (HELD[s.hold]) s.path = [HELD[s.hold].ball, HELD[s.hold].ball, [side * .1, -.1]].map((p, k) => k < 2 ? [p[0] * fw, p[1] * fw] : p); });
   const byFoot = { L: strokes.filter(s => s.foot === 'L'), R: strokes.filter(s => s.foot === 'R') };
   /** A foot at a moment: [left, ahead, height], and how firmly it is on the ice. */
@@ -257,13 +277,23 @@ export async function buildProgram(o, rest = async () => {}) {
     for (const k of FOOT) { const f = foot(T, k), m = k === 'L' ? 1 : -1, at = f.at.slice(); const own = [m * .105 * Math.cos(o1), k === 'L' ? .03 : -.02]; const x = lerp(at[0], own[0], st), z = lerp(at[1], own[1], st), y = lerp(at[2], 0, st);
       const bend = .04 + pitch / 57.3 * .30, q = turnY([x, 0, z], -o1); r.ball[k] = [q[0], y, q[2] + bend * (1 - st)]; r.firm = r.firm || {}; r.firm[k] = Math.max(f.firm, st);
       const out = .5 * f.out + .1, tip = (.75 * f.out + .06) * (1 - r.firm[k]), a = m * out, c = Math.cos(tip), sn = Math.sin(tip), z0 = [Math.sin(a) * c, -sn, Math.cos(a) * c], x0 = [Math.cos(a), 0, -Math.sin(a)]; r.boot[k] = [x0, cross(z0, x0), z0]; r.hint[k] = [m * (.12 + .5 * f.out * (1 - r.firm[k])), .1, 1]; r.palm[k] = palmOf(r.arm[k][1]); }
-    // No higher than the leg on the ice can reach, and arms that never hang quite still
-    for (const k of FOOT) { const m = k === 'L' ? 1 : -1, an = sub(r.ball[k], on(r.boot[k], BALL)), top = Math.sqrt(Math.max(.2, (D.thigh + D.shin - .008) ** 2 - (an[0] - m * D.hip) ** 2 - an[2] ** 2)) + an[1]; if (top < r.h) r.h = lerp(r.h, top, smooth(r.firm[k], .1, .9)); const lift = .06 * Math.sin(T * 1.55 + (m > 0 ? 0 : 1.1)) * (1 - st); r.arm[k] = r.arm[k].map((v, j) => unit([v[0], v[1] + lift * (j ? 1.3 : 1), v[2]])); }
-    const hold = [s, p].find(q => q.hold && T < q.t1); if (hold) { const d = Math.min(1.6, (hold.t1 - hold.t0) * .38), w = ease((T - hold.t0 - .1) / d) * (1 - ease((T - hold.t1 + d + .15) / d)); if (w > 0) return held(r, hold, w, lean); }
+    // Arms that never hang quite still
+    settleHeight(r); for (const k of FOOT) { const m = k === 'L' ? 1 : -1, lift = .06 * Math.sin(T * 1.55 + (m > 0 ? 0 : 1.1)) * (1 - st); r.arm[k] = r.arm[k].map((v, j) => unit([v[0], v[1] + lift * (j ? 1.3 : 1), v[2]])); }
+    const hold = [s, p].find(q => q.hold && T < q.t1); if (hold?.hold === 'cross') return crossing(r, hold, T, lean); if (hold) { const d = Math.min(1.6, (hold.t1 - hold.t0) * .38), w = ease((T - hold.t0 - .1) / d) * (1 - ease((T - hold.t1 + d + .15) / d)); if (w > 0) return held(r, hold, w, lean); }
     return r;
   }
   // Which way the chest opens is settled once for the whole position, from the curve in the middle of it
   const sideOf = s => s.open || (s.open = tab(LEAN, (s.t0 + s.t1) / 2) > 0 ? -1 : 1);
+  // No higher than the leg on the ice can reach
+  const settleHeight = r => { for (const k of FOOT) { const m = k === 'L' ? 1 : -1, an = sub(r.ball[k], on(r.boot[k], BALL)), top = Math.sqrt(Math.max(.2, (D.thigh + D.shin - .008) ** 2 - (an[0] - m * D.hip) ** 2 - an[2] ** 2)) + an[1]; if (top < r.h) r.h = lerp(r.h, top, smooth(r.firm[k], .1, .9)); } return r; };
+  /** Crossovers: whole cycles from the first to the last moment of the stroke, leaning as the curve asks. */
+  function crossing(r, s, T, lean) {
+    const n = Math.max(1, Math.round((s.t1 - s.t0 - .2) / 1.3)), u = clamp((T - s.t0 - .12) / (s.t1 - s.t0 - .12), 0, 1) * n, t = cross0(s.back ? 'back' : 'ahead', u, s.dir), face = t.turn + (s.back ? Math.PI : 0), ax = turnY([0, 0, 1], -face), left = turnY([1, 0, 0], -face), c = Math.cos(lean), q = Math.sin(lean);
+    const tip = f => f.map(v => { const x = dot(v, left), y = v[1], z = dot(v, ax); return add(add([0, y * c - x * q, 0], left, x * c + y * q), ax, z); });
+    for (const g of ['low', 'rib', 'head']) t[g] = tip(t[g]); for (const k of FOOT) t.ball[k] = add(t.ball[k], left, -Math.tan(lean) * .84);
+    t.h -= .86 * (1 - c); t.x = r.x; t.z = r.z; t.yaw = r.yaw + t.turn; settleHeight(t);
+    const w = ease((T - s.t0 + .06) / .42) * (1 - ease((T - s.t1 + .4) / .42)), m = between(r, t, w, true); m.firm = w >= 1 ? t.firm : w <= 0 ? r.firm : { L: lerp(r.firm.L, t.firm.L, w), R: lerp(r.firm.R, t.firm.R, w) }; return m;
+  }
   function held(r, s, w, lean) {
     if (HELD[s.hold]) { const Q = HELD[s.hold], P = Q.P, t = { ...r, h: Q.h - .95 * (1 - Math.cos(lean)) - .01, low: tilt(P.low, lean * .8), rib: tilt(P.rib, lean * .8), head: tilt(P.head, lean * .3), arm: P.arm, palm: P.palm, ball: { L: [Q.ball[0] - Math.tan(lean) * .84, 0, Q.ball[1]], R: [Q.free[0], Q.h + Q.free[1], Q.free[2]] }, boot: { L: r.boot.L, R: P.boot.R }, hint: { L: [.02, 0, 1], R: [-.2, -.6, .3] } }; return { ...between(r, t, w, true), firm: { L: 1, R: r.firm.R * (1 - w) } }; }
     // Ina Bauer: the same open hips, but one knee deep in front, the other leg long behind, and the back arched
@@ -284,7 +314,7 @@ export async function buildProgram(o, rest = async () => {}) {
     const r = bare(T), need = FOOT.filter(k => r.firm[k] > .01); if (!need.length) return r;
     // A blade on the ice points the way it slides, whatever the body above it does
     const e = .012, a = bare(Math.max(0, T - e)), b = bare(Math.min(END, T + e)), h = tab(H, T); for (const k of need) { const p = spot(a, k), q = spot(b, k), i = footNow(T), s = strokes[i]; if (s.twizzle && s.foot === k) { const w = smooth(T, s.t0 + .1, s.t0 + .35) * (1 - smooth(T, s.t1 - .3, s.t1 - .08)); if (w > .99) continue; }
-      const vx = (q[0] - p[0]) / (2 * e) + Math.sin(h) * .25, vz = (q[1] - p[1]) / (2 * e) + Math.cos(h) * .25, z = turnY(r.boot[k][2], r.yaw), mine = byFoot[k].filter(q => q.on <= T + .1).pop() || byFoot[k][0]; let to = wrap(Math.atan2(vx, vz) + mine.back * Math.PI - Math.atan2(z[0], z[2])); const tw = s.twizzle && s.foot === k ? 1 - smooth(T, s.t0 + .1, s.t0 + .35) * (1 - smooth(T, s.t1 - .3, s.t1 - .08)) : 1; to *= r.firm[k] * tw * (1 - stands(T)); r.boot[k] = r.boot[k].map(v => turnY(v, to)); }
+      const vx = (q[0] - p[0]) / (2 * e) + Math.sin(h) * .25, vz = (q[1] - p[1]) / (2 * e) + Math.cos(h) * .25, z = turnY(r.boot[k][2], r.yaw), mine = s.hold === 'cross' ? s : byFoot[k].filter(q => q.on <= T + .1).pop() || byFoot[k][0]; let to = wrap(Math.atan2(vx, vz) + mine.back * Math.PI - Math.atan2(z[0], z[2])); const tw = s.twizzle && s.foot === k ? 1 - smooth(T, s.t0 + .1, s.t0 + .35) * (1 - smooth(T, s.t1 - .3, s.t1 - .08)) : 1; to *= r.firm[k] * tw * (1 - stands(T)); r.boot[k] = r.boot[k].map(v => turnY(v, to)); }
     return r;
   }
   const cache = new Map();

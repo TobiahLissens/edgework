@@ -63,6 +63,26 @@ describe('a whole program in 3D', () => {
     expect(await down('FCCoSp4')).toEqual([1, 'RL']);
   }, 30000);
 
+  it('crosses the outside foot in front, forwards and backwards', async () => {
+    const items = plan(PROGRAMS['a free skate'][0], 240);
+    const p = await buildProgram({ items, length: 240, clip, high: [0, 0.25, 0.31, 0.42, 0.52], cache });
+    const runs = p.steps.filter((s) => s.hold === 'cross');
+    expect(runs.some((s) => s.back)).toBe(true);
+    expect(runs.some((s) => !s.back)).toBe(true);
+    for (const s of runs) {
+      let crossed = 0, wide = 0;
+      for (let t = s.t0 + 0.45; t < s.t1 - 0.2; t += 1 / 30) {
+        const { pose } = p.state(t), { h, lean } = p.path(t), left = [Math.cos(h), -Math.sin(h)], ahead = [Math.sin(h), Math.cos(h)];
+        const outer = lean > 0 ? 'R' : 'L', inner = lean > 0 ? 'L' : 'R', d = [pose.an[outer][0] - pose.an[inner][0], pose.an[outer][2] - pose.an[inner][2]];
+        const across = (d[0] * left[0] + d[1] * left[1]) * Math.sign(lean), front = (d[0] * ahead[0] + d[1] * ahead[1]) * (s.back ? -1 : 1);
+        if (across > 0.08 && front > 0.1) crossed++;
+        if (across < -0.25) wide++;
+      }
+      expect(crossed, `crossed at ${s.t0.toFixed(1)}`).toBeGreaterThan(3);
+      expect(wide, `wide at ${s.t0.toFixed(1)}`).toBeGreaterThan(3);
+    }
+  }, 30000);
+
   it('glides on its blades, not across them', async () => {
     const items = plan(PROGRAMS['a free skate'][0], 240);
     const p = await buildProgram({ items, length: 240, clip, high: [0, 0.25, 0.31, 0.42, 0.52], cache });
