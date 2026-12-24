@@ -82,7 +82,9 @@ const iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .34, envMa
   float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = -4; i <= 4; i++) for (int k = -1; k <= 1; k++) { vec2 o = vec2(float(k) * .0030, (float(i) + j - .5) * .0062) * soft; float w = exp(-float(i * i) * .09 - float(k * k) * .5); sum += texture2D(mir, m + o).rgb * w; W += w; }
   F *= 1. - .55 * max(cut.r, cut.g * .6) - .18 * cut.b; float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .035);                                                 // the light is brightest where she skates
   vec3 lit = pow(gl_FragColor.rgb, vec3(2.2)) * mix(vec3(.96, 1.10, 1.22), vec3(1.24, 1.32, 1.38), pool), back = pow(sum / W, vec3(2.2)) * vec3(.9, 1.04, 1.); lit = lit / (1. + .06 * lit * lit);
-  gl_FragColor.rgb = pow(min(lit * (1. - F * vec3(.98, .78, .70)) + back * F, 1.), vec3(1. / 2.2)); }`); };
+  // Reflections make the ice lighter or darker, but hardly colour it: blue boards or a red dress would turn it pink
+  vec3 all = lit * (1. - F * .8) + back * F; float l = dot(all, vec3(.2126, .7152, .0722)); all = mix(l * 1.13 * mix(vec3(.72, 1.05, 1.27), vec3(.87, 1.03, 1.11), smoothstep(.35, 1., l)), all, .1);
+  all.r = min(all.r, all.g * .97); all.g = max(all.g, (all.r + all.b) * .5); gl_FragColor.rgb = pow(min(all, 1.), vec3(1. / 2.2)); }`); };
 const ice = add(scene, new THREE.PlaneGeometry(80, 80), iceM, 0, 0, 0, false); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true;
 for (const x of [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, 26), mat('#5f95c6', .6), x, .002, 0, false); l.rotation.x = -Math.PI / 2; l.receiveShadow = true; }
 // First what the ice reflects, then the picture itself. The reflection goes through the same colour steps as the picture
