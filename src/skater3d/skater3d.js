@@ -61,17 +61,28 @@ for (const [w, d, ry] of [[62, 13, 0], [62, 13, Math.PI], [40, 27, Math.PI / 2],
   const cm = crowd.clone(); cm.repeat.set(w / 56, 1); cm.offset.x = ry * .17; cm.needsUpdate = true; put(new THREE.PlaneGeometry(w + 14, 12.5), plain(cm, '#aab2c2'), 6.4, -d - 4.6, -.55); put(new THREE.PlaneGeometry(w + 24, 1), plain(null, '#101a2e'), 12, -d - 8.2);
   for (let i = -5; i <= 5; i++) for (const y of [13.4, 14.8]) { const o = put(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glow, color: i % 2 ? '#fff4e2' : '#dfeaff', transparent: true, depthWrite: false, fog: false, opacity: .85 }), y, -d - 10); o.position.x = i * w / 11 + (y > 14 ? 1.4 : 0); }
 }
-// Ice: scratched by earlier skaters, and it mirrors what stands on it
-const scuffs = sketch(1024, 1024, (c, w) => { c.fillStyle = '#e6eef4'; c.fillRect(0, 0, w, w); for (let i = 0; i < 260; i++) { const x = rnd() * w, y = rnd() * w, r = 30 + rnd() * 90, g = c.createRadialGradient(x, y, 0, x, y, r), a = rnd() < .5 ? '255,255,255' : '196,212,226'; g.addColorStop(0, `rgba(${a},.2)`); g.addColorStop(1, `rgba(${a},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
-  for (let i = 0; i < 620; i++) { const x = rnd() * w, y = rnd() * w, r = 60 + rnd() * 700, a = rnd() * 7, l = .1 + rnd() * .5; c.strokeStyle = rnd() < .72 ? `rgba(255,255,255,${.25 + rnd() * .5})` : `rgba(150,172,192,${.12 + rnd() * .25})`; c.lineWidth = .5 + rnd() * .9; for (const [ox, oy] of [[0, 0], [w, 0], [0, w], [-w, 0], [0, -w]]) { c.beginPath(); c.arc(x + ox, y + oy, r, a, a + l); c.stroke(); } } });
-scuffs.repeat.set(14, 14);
+// Ice: cut up by earlier skaters, and it mirrors what stands on it. Red: fresh white cuts, green: old grooves, blue: cloudy patches.
+const scuffs = sketch(1024, 1024, (c, w) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, w); c.globalCompositeOperation = 'lighter';
+  const wrap = (x, y, r, f) => { for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) if (x + ox + r > 0 && x + ox - r < w && y + oy + r > 0 && y + oy - r < w) f(x + ox, y + oy); };
+  for (let i = 0; i < 150; i++) { const r = 40 + rnd() * 130; wrap(rnd() * w, rnd() * w, r, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,255,.16)'); g.addColorStop(1, 'rgba(0,0,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }); }
+  c.lineCap = 'round';
+  for (let i = 0; i < 900; i++) { const r = 50 + rnd() ** 2 * 900, a = rnd() * 7, l = (40 + rnd() * 420) / r, old = rnd() < .45, o = .12 + rnd() ** 3 * .8, d = .5 + rnd() * .9; c.strokeStyle = old ? `rgba(0,255,0,${o * .8})` : `rgba(255,0,0,${o})`; c.lineWidth = d; wrap(rnd() * w, rnd() * w, r, (x, y) => { c.beginPath(); c.arc(x, y, r, a, a + Math.min(l, 5)); c.stroke(); }); }
+  for (let i = 0; i < 26; i++) { const x = rnd() * w, y = rnd() * w, a = rnd() * 7; for (let k = 0; k < 9; k++) { const q = a + rnd() * .5, m = 4 + rnd() * 16, u = x + rnd() * 9, v = y + rnd() * 9; c.strokeStyle = `rgba(255,0,0,${.2 + rnd() * .5})`; c.lineWidth = .6 + rnd(); c.beginPath(); c.moveTo(u, v); c.lineTo(u + Math.cos(q) * m, v + Math.sin(q) * m); c.stroke(); } } }, false);
 const mirrorRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 0 }), mirrorCam = new THREE.PerspectiveCamera(), mirrorM = { value: new THREE.Matrix4() };
-const iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .5, envMapIntensity: .45, color: '#ffffff' }); iceM.onBeforeCompile = sh => { sh.uniforms.mir = { value: mirrorRT.texture }; sh.uniforms.mirM = mirrorM;
+const iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .34, envMapIntensity: .5, color: '#ffffff' }), under = { value: new THREE.Vector2() }; iceM.onBeforeCompile = sh => { sh.uniforms.mir = { value: mirrorRT.texture }; sh.uniforms.mirM = mirrorM; sh.uniforms.under = under;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mirM; varying vec4 vMir; varying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wp = modelMatrix * vec4(transformed, 1.); vWp = wp.xyz; vMir = mirM * wp;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mir; varying vec4 vMir; varying vec3 vWp;').replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
-{ vec2 m = vMir.xy / vMir.w; float c = abs(normalize(cameraPosition - vWp).y), F = .07 + .55 * pow(1. - c, 3.); float gr = dot(diffuseColor.rgb, vec3(.333)); vec3 sum = vec3(0.); float W = 0.;
-  float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = -4; i <= 4; i++) for (int k = -1; k <= 1; k++) { vec2 o = vec2(float(k) * .0032, (float(i) + j - .5) * .0062); float w = exp(-float(i * i) * .09 - float(k * k) * .5); sum += texture2D(mir, m + o).rgb * w; W += w; }
-  gl_FragColor.rgb = pow(mix(pow(gl_FragColor.rgb, vec3(2.2)), pow(sum / W, vec3(2.2)), .55 * F * (.75 + .25 * gr)), vec3(1. / 2.2)); }`); };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mir; uniform vec2 under; varying vec4 vMir; varying vec3 vWp; vec3 cut;')
+  // Two sizes of the same marks, turned against each other, so no pattern shows
+  .replace('#include <map_fragment>', `vec2 q = vWp.xz; vec3 near = texture2D(map, q / 3.1).rgb, wide = texture2D(map, mat2(.8, .6, -.6, .8) * q / 8.3 + .37).rgb; cut = min(near + wide * .8, 1.);
+  diffuseColor.rgb = mix(vec3(.66, .81, .93), vec3(.84, .92, .97), smoothstep(.1, .75, cut.b * .6)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .58, .74), cut.g * .42); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), cut.r * .85);`)
+  .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = min(1., roughness + .10 * cut.b + .4 * max(cut.r, cut.g));')
+  .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+{ vec2 m = vMir.xy / vMir.w + (cut.rg - .15) * .006; float c = abs(normalize(cameraPosition - vWp).y), F = .12 + .62 * pow(1. - c, 2.6); vec3 sum = vec3(0.); float W = 0.;
+  float soft = mix(.25, 1., smoothstep(.1, 2.6, distance(vWp.xz, under)));                                        // sharp under her feet, softer further off
+  float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = -4; i <= 4; i++) for (int k = -1; k <= 1; k++) { vec2 o = vec2(float(k) * .0030, (float(i) + j - .5) * .0062) * soft; float w = exp(-float(i * i) * .09 - float(k * k) * .5); sum += texture2D(mir, m + o).rgb * w; W += w; }
+  F *= 1. - .55 * max(cut.r, cut.g * .6) - .18 * cut.b; float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .035);                                                 // the light is brightest where she skates
+  vec3 lit = pow(gl_FragColor.rgb, vec3(2.2)) * mix(vec3(.96, 1.10, 1.22), vec3(1.24, 1.32, 1.38), pool), back = pow(sum / W, vec3(2.2)) * vec3(.9, 1.04, 1.); lit = lit / (1. + .06 * lit * lit);
+  gl_FragColor.rgb = pow(min(lit * (1. - F * vec3(.98, .78, .70)) + back * F, 1.), vec3(1. / 2.2)); }`); };
 const ice = add(scene, new THREE.PlaneGeometry(80, 80), iceM, 0, 0, 0, false); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true;
 for (const x of [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, 26), mat('#5f95c6', .6), x, .002, 0, false); l.rotation.x = -Math.PI / 2; l.receiveShadow = true; }
 // First what the ice reflects, then the picture itself. The reflection goes through the same colour steps as the picture
@@ -79,7 +90,7 @@ for (const x of [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, 26),
 mirrorRT.isXRRenderTarget = true; mirrorRT.texture.colorSpace = THREE.SRGBColorSpace;
 function draw() {
   mirrorCam.copy(camera); mirrorCam.position.y *= -1; mirrorCam.up.set(0, 1, 0); mirrorCam.lookAt(aim.x, -aim.y, aim.z); mirrorCam.updateMatrixWorld(); mirrorM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
-  ice.visible = marks.visible = false; for (const o of small) o.visible = false; gl.setRenderTarget(mirrorRT); gl.render(scene, mirrorCam); gl.setRenderTarget(null); ice.visible = marks.visible = true; for (const o of small) o.visible = true;
+  ice.visible = marks.visible = false; for (const o of small) o.visible = false; under.value.set(aim.x, aim.z); gl.setRenderTarget(mirrorRT); gl.render(scene, mirrorCam); gl.setRenderTarget(null); ice.visible = marks.visible = true; for (const o of small) o.visible = true;
   gl.shadowMap.autoUpdate = false; gl.render(scene, camera); gl.shadowMap.autoUpdate = true;
 }
 const aim = new THREE.Vector3();
