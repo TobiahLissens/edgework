@@ -3,7 +3,7 @@
 // on time, and the strokes, crossovers and turns that carry her along it.
 // World frame: x along the rink, z towards the judges, y up, middle of the ice at 0. Written for a counter-clockwise
 // skater; the page mirrors it. No three.js in here, so the tests can run it.
-import { build as buildJump, kit } from './movement.js';
+import { build as buildJump, kit, D } from './movement.js';
 import { build as buildSpin, turnY, frame, aim, POSE, hang, arms, legIK, stand, BALL } from './spins.js';
 
 const { blend, BLADE, add, sub, mul, dot, cross, unit, on, off, clamp, smooth } = kit, TAU = Math.PI * 2, G = 9.81, STEP = 1 / 120;
@@ -76,7 +76,7 @@ function element(clips, joins, zero) {
   const at = t => { const [p, q, u] = pick(t); if (u >= 1) return look(q, t); const o = between(look(p, t), look(q, t), ease(u)); if (q.J.hop) { o.yaw += TAU * ease(u); const up = q.J.hop * 4 * clamp((u - .3) / .45, 0, 1) * (1 - clamp((u - .3) / .45, 0, 1)); o.h += up; o.rise = up; for (const k of FOOT) o.ball[k][1] += up; } return o; };
   const way = (t, foot) => { const o = at(t), z = turnY(o.boot[foot][2], o.yaw), v = vel(t); return z[0] * v[0] + z[2] * v[1] < 0 ? 1 : 0; };
   // Moments when she is in the air: the feet must not be steered along the ice there
-  const air = parts.filter(p => p.clip.kind === 'jump').map(p => [p.shift, p.shift + p.T]);
+  const air = parts.flatMap(p => p.clip.kind === 'jump' ? [[p.shift, p.shift + p.T]] : p.clip.M.hops.map(h => h.map(c => c + p.shift)));
   return { a, b, at, spot, vel, air, foot0: clips[0].foot0, foot1: last.clip.foot1, back0: way(a + .2, clips[0].foot0), back1: way(b - .2, last.clip.foot1), joined: parts.slice(1).map(p => [p.shift + p.J.c0, p.shift + p.J.c0 + p.J.g]) };
 }
 
@@ -125,14 +125,15 @@ const ARMS = {
   in: { L: [[.30, -.90, .34], [-.62, .50, .60]], R: [[-.30, -.90, .34], [.62, .50, .50]] }
 };
 const GLIDE = ['open', 'wide', 'open', 'liftL', 'open', 'reachR', 'wide', 'liftR', 'low', 'reachL'], DANCE = ['liftL', 'low', 'reachR', 'wide', 'both', 'heart', 'liftR', 'reachL', 'wide', 'low'];
+const MOVES = ['line', 'bauer', 'line', 'eagle'];
 const palmOf = d => { const pz = unit(d), px = unit(off([0, .45, .8], pz)); return [px, pz, cross(px, pz)]; };
-const HELD = { spiral: { P: POSE.C, foot: 'L' } }; { const s = stand(POSE.C, 'L', 0); HELD.spiral.ball = [-s.hip[0], -s.hip[2]]; HELD.spiral.h = s.hip[1]; const R = hang(POSE.C); HELD.spiral.free = add(R.an.R, on(POSE.C.boot.R, BALL)); }
+const HELD = {}; for (const [k, P] of [['spiral', POSE.C], ['line', POSE.line]]) { const s = stand(P, 'L', 0), R = hang(P); HELD[k] = { P, ball: [-s.hip[0], -s.hip[2]], h: s.hip[1], free: add(R.an.R, on(P.boot.R, BALL)) }; }
 
 /** What a planned item becomes: jump codes, a spin, steps, or something to do while gliding. */
 export function reads(code, free) {
-  if (free) return /spiral|arabesque/i.test(code) ? { kind: 'spiral' } : /eagle|bauer/i.test(code) ? { kind: 'eagle' } : { kind: 'glide' };
-  if (/^StSq|^StSpq/.test(code)) return { kind: 'steps' }; if (/^ChSq/.test(code)) return { kind: 'spiral' };
-  const spin = /^F?C?(Co|U|S|C|L)Sp([1-4B])?/.exec(code); if (spin) return { kind: 'spin', spin: spin[1] === 'L' && +spin[2] >= 3 ? 'B' : spin[1] };
+  if (free) return /spiral|arabesque/i.test(code) ? { kind: 'spiral' } : /bauer/i.test(code) ? { kind: 'bauer' } : /eagle/i.test(code) ? { kind: 'eagle' } : { kind: 'glide' };
+  if (/^StSq|^StSpq/.test(code)) return { kind: 'steps' }; if (/^ChSq/.test(code)) return { kind: 'spiral', more: true };
+  const spin = /^(F)?(C)?(Co|U|S|C|L)Sp([1-4B])?/.exec(code); if (spin) return { kind: 'spin', spin: spin[3] === 'L' && +spin[4] >= 3 ? 'B' : spin[3], flying: !!spin[1], change: !!spin[2] };
   const jumps = code.split('+').map(p => p === 'Eu' ? { eu: true } : /^([1-5])(T|S|Lo|F|Lz|A)(e|!)?(q|<<|<)?/.exec(p)).filter(Boolean).map(m => m.eu ? m : { jump: m[2], turns: Math.min(4, +m[1]), edge: m[3] === 'e' ? 1 : 0, short: { q: .25, '<': .38, '<<': .55 }[m[4]] || 0 });
   return jumps.some(j => j.jump) ? { kind: 'jump', jumps } : { kind: 'glide' };
 }
@@ -145,13 +146,13 @@ export function reads(code, free) {
 export async function buildProgram(o, rest = async () => {}) {
   const { length, high } = o, built = o.cache || new Map(), late = [];
   const jumpClip = async j => { const name = j.jump + (j.jump === 'A' ? Math.min(2, j.turns) : j.turns > 2 ? 3 : 2), key = [name, j.turns, j.short, j.edge].join(); if (!built.has(key)) { const c = await o.clip(name); await rest(); built.set(key, clipOf(buildJump(c, { turns: j.turns, height: high[j.turns], short: j.short, wrongEdge: j.edge, lines: false }), 'jump')); await rest(); } return built.get(key); };
-  const spinClip = async (kind, seconds) => { const key = kind + seconds.toFixed(1); if (!built.has(key)) { const c = await o.clip('A2'); await rest(); built.set(key, clipOf(buildSpin({ kind, turns: 8, seconds, clip: c, lines: false }), 'spin')); await rest(); } return built.get(key); };
+  const spinClip = async ({ spin: kind, flying, change }, seconds) => { const key = [kind, flying, change, seconds.toFixed(1)].join(); if (!built.has(key)) { const c = await o.clip('A2'); await rest(); built.set(key, clipOf(buildSpin({ kind, flying, change, turns: 8, seconds, clip: c, lines: false }), 'spin')); await rest(); } return built.get(key); };
 
   // 1. What happens when. Nodes are the places she must be at a set moment; notes say what she does on the way.
   const items = o.items.map((it, i) => ({ ...it, i, ...reads(it.code, it.free) })).sort((a, b) => a.t - b.t || a.i - b.i), nodes = [], notes = [], el = new Map();
   for (const [n, it] of items.entries()) { const next = items[n + 1]?.t ?? length;
     if (it.kind === 'jump') { const clips = [], joins = []; let hop = 0; for (const j of it.jumps) { if (j.eu) { hop = .13; continue; } const c = await jumpClip(j); if (clips.length) { const same = j.jump === 'T' || j.jump === 'Lo'; joins.push(hop ? { land: .2, g: .72, c0: -1.05, hop } : same ? { land: .16, g: .3, c0: -.58 } : { land: .3, g: .55, c0: -1.0 }); } hop = 0; clips.push(c); } it.el = element(clips, joins, 0); }
-    if (it.kind === 'spin') { const s = clamp(Math.min(it.dur, next - it.t - 1.2), 5.5, 30), c = await spinClip(it.spin, s + 1.2); it.el = element([c], [], c.M.TB); }
+    if (it.kind === 'spin') { const s = clamp(Math.min(it.dur, next - it.t - 1.2), 5.5, 30), c = await spinClip(it, s + 1.2); it.el = element([c], [], c.M.TB); }
     if (it.el) el.set(it.id, it.el); }
   let free = 3.2;                                            // the first moment she can be somewhere else
   for (const it of items) { if (!it.el) continue; const at = Math.max(it.t, free - it.el.a); if (at - it.t > .3) late.push({ id: it.id, by: at - it.t }); it.at = at; free = at + it.el.b + 1; }
@@ -160,13 +161,13 @@ export async function buildProgram(o, rest = async () => {}) {
   const start = { t: .9, x: 0, z: 0, v: 0, still: true }; nodes.push(start);
   for (const it of items) {
     if (it.el) { nodes.push({ t: it.at + it.el.a, el: it.el, it, x: it.x, z: it.z }); continue; }
-    const w = clear(Math.max(1.5, it.t), Math.min(length - 3, it.t + it.dur)); if (!w) { late.push({ id: it.id, by: 0 }); continue; } const [a, b] = w; notes.push({ a, b, kind: it.kind, id: it.id });
+    const w = clear(Math.max(1.5, it.t), Math.min(length - 3, it.t + it.dur)); if (!w) { late.push({ id: it.id, by: 0 }); continue; } const [a, b] = w; if (it.more && b - a > 7) { const m = (a + b) / 2; notes.push({ a, b: m - .3, kind: 'spiral', id: it.id }, { a: m + .4, b, kind: 'bauer', id: it.id }); } else notes.push({ a, b, kind: it.kind, id: it.id });
     if (it.kind === 'steps') { // up the rink in lobes, from side to side, and back again if there is time
       const n = Math.max(1, Math.round((b - a) / 5.2)); let x = clamp(it.x, -24, 24), way = x > 0 ? -1 : 1, side = it.z > 0 ? -1 : 1; nodes.push({ t: a, x, z: clamp(it.z, -9, 9), v: 3.4, soft: true });
       for (let i = 1; i <= n; i++) { x += way * 8.2; if (Math.abs(x) > 24) { way = -way; x += way * 12; } nodes.push({ t: a + (b - a) * i / n, x, z: side * 6.5, v: 3.4, soft: true }); side = -side; }
     } else nodes.push({ t: it.kind === 'spiral' ? a + .8 : (a + b) / 2, x: it.x, z: it.z, v: 4.6, soft: true });
   }
-  nodes.sort((a, b) => a.t - b.t); for (let i = nodes.length - 1; i > 0; i--) { const p = nodes[i - 1], end = p.el ? p.it.at + p.el.b : p.t; if (nodes[i].soft && nodes[i].t - end < 1.6) nodes.splice(i, 1); else if (p.soft && nodes[i].t - p.t < 1.6) nodes.splice(i - 1, 1); }
+  nodes.sort((a, b) => a.t - b.t); for (let i = nodes.length - 1; i > 0; i--) { const p = nodes[i - 1], end = p.el ? p.it.at + p.el.b : p.t; if (nodes[i].soft && (nodes[i].t - end < 1.6 || (nodes[i + 1]?.el && nodes[i + 1].t - end < 6))) nodes.splice(i, 1); else if (p.soft && nodes[i].t - p.t < 1.6) nodes.splice(i - 1, 1); }
   const lastNode = nodes[nodes.length - 1], over = lastNode.el ? lastNode.it.at + lastNode.el.b : lastNode.t, stop = Math.max(over + 1.8, Math.min(length - 2.6, over + 14)); nodes.push({ t: stop, x: 0, z: 2, v: 0, still: true, end: true });
 
   // Places she could not reach in time are brought nearer
@@ -183,7 +184,7 @@ export async function buildProgram(o, rest = async () => {}) {
     // Two elements right after each other: the second one simply starts where the first leaves her
     const tight = nodes[i].el && nodes[i - 1].el ? time < 3.6 : nodes[i].end ? time < 6 : nodes[i - 1] === start && nodes[i].el && time < 4;
     for (let k = 0; k < K; k++) { let top = { cost: 1e9 }; const W = ways[i][k]; for (let j = 0; j < K; j++) { const out = best[j].w.out; let w = W, more = W.cost;
-      if (tight) { const bend = wrap(W.in.h - out.h), h = out.h + bend / 2, d = (out.v + W.in.v) / 2 * time * .97, dx = out.x + d * Math.sin(h) - W.in.x, dz = out.z + d * Math.cos(h) - W.in.z; if (Math.abs(bend) > 1.3) continue; more = .03 * (dx * dx + dz * dz) + 12 * bend * bend + (W.shape ? 0 : W.cost); for (const p of W.shape || [[W.in.x, W.in.z]]) { const e = past(p[0] + dx, p[1] + dz); more += 8 * e * e; } w = { ...W, x: W.x + dx, z: W.z + dz, in: { ...W.in, x: W.in.x + dx, z: W.in.z + dz }, out: { ...W.out, x: W.out.x + dx, z: W.out.z + dz } }; }
+      if (tight) { const bend = wrap(W.in.h - out.h), h = out.h + bend / 2, d = (out.v + W.in.v) / 2 * time * .97, dx = out.x + d * Math.sin(h) - W.in.x, dz = out.z + d * Math.cos(h) - W.in.z; if (Math.abs(bend) > 2.4) continue; more = .03 * (dx * dx + dz * dz) + 12 * bend * bend + 90 * Math.max(0, Math.abs(bend) - 1.2) ** 2 + (W.shape ? 0 : W.cost); for (const p of W.shape || [[W.in.x, W.in.z]]) { const e = past(p[0] + dx, p[1] + dz); more += 8 * e * e; } w = { ...W, x: W.x + dx, z: W.z + dz, in: { ...W.in, x: W.in.x + dx, z: W.in.z + dz }, out: { ...W.out, x: W.out.x + dx, z: W.out.z + dz } }; }
       if (best[j].cost + more >= top.cost) continue; const c = tight ? { cost: 0, ...bowed(out, w.in, time) } : connect(out, w.in, time, want, top.cost - best[j].cost - more), cost = best[j].cost + c.cost + more; if (cost < top.cost && c.line) top = { cost, j, c, w }; } now.push({ cost: top.cost, w: top.w, trail: [...best[top.j].trail, [best[top.j].w, top.c]] }); }
     best = now; await rest(); }
   const won = best.reduce((a, b) => b.cost < a.cost ? b : a), pick = [...won.trail.map(t => t[0]), won.w], gaps = won.trail.map((t, i) => ({ t0: ends[i], t1: nodes[i + 1].t, ...t[1], A: pick[i].out, B: pick[i + 1].in, from: nodes[i], to: nodes[i + 1] }));
@@ -204,8 +205,10 @@ export async function buildProgram(o, rest = async () => {}) {
   // 4. The strokes: which foot, forwards or backwards, from when to when.
   const WIN = .42, strokes = [], turns = [], beat = o.bpm ? 60 / o.bpm : 0, pace = want => beat ? beat * Math.max(1, Math.round(want / beat)) : want, other = k => k === 'L' ? 'R' : 'L';
   const stretches = []; { let from = { t: 0, foot: 'L', back: 0, first: true }; for (const P of placed) { stretches.push([from, { t: P.a, foot: P.E.foot0, back: P.E.back0 }]); from = { t: P.b, foot: P.E.foot1, back: P.E.back1 }; } stretches.push([from, { t: stop, foot: 'R', back: 0, final: true }]); }
-  let turnsSoFar = 0;
+  let turnsSoFar = 0, moves = 0;
   for (const [A, B] of stretches) { const run = [], a = A.first ? .5 : A.t + .38, b = B.final ? B.t - .8 : B.t - .28, T = b - a; const own = notes.filter(n => n.a < b && n.b > a);
+    // Room enough and nothing planned: one long held edge on the way
+    if (!own.length && T > 7.5 && !B.final && !A.first) { const m = (A.t + B.t) / 2 + .2; own.push({ a: m - 1.5, b: m + 1.5, kind: MOVES[moves++ % MOVES.length] }); }
     // Boundaries, on the beat when the tempo is known
     const cuts = []; if (T > .35) { let t = a; cuts.push(t); while (t < b) { const n = own.find(n => t >= n.a - .3 && t < n.b - .8), hold = n && n.kind !== 'steps' && n.kind !== 'glide'; if (hold) { const e = Math.min(n.b, n.a + 9, b); if (e - t > 2) { cuts.push([t, e, n.kind]); t = e; if (t < b - .4) cuts.push(t); continue; } } let s = pace(n ? .62 : .92); if (s < .42) s *= 2; let x = t + s; if (beat) { const g = ((x - (o.beat0 || 0)) / beat); x = (o.beat0 || 0) + Math.round(g) * beat; if (x - t < .4) x += beat; } if (x > b - .3) break; cuts.push(x); t = x; } }
     let list = []; for (const c of cuts) list.push(Array.isArray(c) ? { t0: c[0], hold: c[2] } : { t0: c }); list = list.filter((s, i) => !(list[i + 1] && list[i + 1].t0 === s.t0));
@@ -226,14 +229,14 @@ export async function buildProgram(o, rest = async () => {}) {
   strokes.forEach((s, i) => { const p = strokes[i - 1], n = strokes[i + 1], swap = p && p.face !== s.face - (s.twizzle || 0) * TAU, next = n && n.back !== s.back; s.on = s.t0 - (swap ? .03 : .09); s.off = s.t1 + (next ? .04 : .11); s.quick = next; });
   // Where each foot is set down and where it leaves, seen from the hips along her line: [to the left, ahead]
   strokes.forEach((s, i) => { const mid = clamp((s.t0 + s.t1) / 2, 0, END), L = tab(LEAN, mid), side = (s.foot === 'L' ? 1 : -1) * (s.back ? -1 : 1), i0 = Math.sign(L) || 1, x = s.dance ? 0 : smooth(Math.abs(L), .045, .13), fw = s.back ? -1 : 1, inner = side === i0; s.x = x; s.side = side; s.lean = L;
-    const line = [[side * .05, .10], [side * .085, .06], [side * .36, -.16]], over0 = inner ? [[i0 * .17, .05], [i0 * .05, .02], [-i0 * .24, -.14]] : [[i0 * .11, .19], [-i0 * .05, .06], [-i0 * .37, -.12]]; s.path = line.map((p, k) => mix(p, over0[k], x)); if (s.dance) s.path[2] = [side * .2, -.12]; if (s.twizzle) s.path = [[0, 0], [0, 0], [side * .1, -.05]]; if (s.finish) s.path[2] = s.path[1]; if (s.still) s.path = [[side * .11, .03], [side * .11, .03], s.last ? [side * .11, .03] : [side * .3, -.1]]; if (s.hold === 'spiral') s.path = [HELD.spiral.ball, HELD.spiral.ball, [side * .1, -.1]].map((p, k) => k < 2 ? [p[0] * fw, p[1] * fw] : p); });
+    const line = [[side * .05, .10], [side * .085, .06], [side * .36, -.16]], over0 = inner ? [[i0 * .17, .05], [i0 * .05, .02], [-i0 * .24, -.14]] : [[i0 * .11, .19], [-i0 * .05, .06], [-i0 * .37, -.12]]; s.path = line.map((p, k) => mix(p, over0[k], x)); if (s.dance) s.path[2] = [side * .2, -.12]; if (s.twizzle) s.path = [[0, 0], [0, 0], [side * .1, -.05]]; if (s.finish) s.path[2] = s.path[1]; if (s.still) s.path = [[side * .11, .03], [side * .11, .03], s.last ? [side * .11, .03] : [side * .3, -.1]]; if (HELD[s.hold]) s.path = [HELD[s.hold].ball, HELD[s.hold].ball, [side * .1, -.1]].map((p, k) => k < 2 ? [p[0] * fw, p[1] * fw] : p); });
   const byFoot = { L: strokes.filter(s => s.foot === 'L'), R: strokes.filter(s => s.foot === 'R') };
   /** A foot at a moment: [left, ahead, height], and how firmly it is on the ice. */
   function foot(T, k) {
     const all = byFoot[k]; let i = all.length - 1; while (i >= 0 && all[i].on > T) i--; const s = all[i], n = all[i + 1], lead = -Math.tan(tab(LEAN, T)) * .84;
     const during = (s, T) => { const push = clamp((s.t1 - s.t0) * .34, .16, .34), g = smooth(T, s.on, s.t1 - push), p = ease((T - s.t1 + push) / (push + s.off - s.t1 + .02)) * (s.quick ? .45 : 1); return mix(mix(s.path[0], s.path[1], g), s.path[2], p); }, up = s ? s.off : -9;
     let p, y = 0, firm = 1, out = 0; if (s && T <= up) p = during(s, T);
-    else { const A = s ? during(s, up) : n.path[0], B = n ? n.path[0] : A, e = n ? n.on : up + 1.2, u = clamp((T - up) / (e - up), 0, 1), w = smooth(u, .3, 1), rise = Math.min(1, (e - up) / .5), sup = strokes.find(q => q.foot !== k && T >= q.on && T <= q.off); out = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 1.0 * rise; p = mix(A, B, w); p = [p[0], p[1] - .46 * out * (sup?.back ? -.85 : 1) * (1 - .4 * (s?.x || 0))]; y = (.27 * Math.sin(Math.PI * clamp(u * 1.05, 0, 1)) ** .8 + .02 * Math.sin(Math.PI * u)) * rise; firm = 1 - Math.min(1, smooth(u, 0, .16) * (1 - smooth(u, .86, 1)) * 1.0); }
+    else { const A = s ? during(s, up) : n.path[0], B = n ? n.path[0] : A, e = n ? n.on : up + 1.2, u = clamp((T - up) / (e - up), 0, 1), w = smooth(u, .3, 1), rise = Math.min(1, (e - up) / .5), sup = strokes.find(q => q.foot !== k && T >= q.on && T <= q.off); out = smooth(u, 0, .42) * (1 - smooth(u, .55, .95)) * rise; p = mix(A, B, w); p = [p[0], p[1] - .54 * out * (sup?.back ? -.85 : 1) * (1 - .4 * (s?.x || 0))]; y = (.25 * Math.sin(Math.PI * clamp(u * 1.05, 0, 1)) ** .8 + .02 * Math.sin(Math.PI * u)) * rise; firm = 1 - Math.min(1, smooth(u, 0, .16) * (1 - smooth(u, .86, 1)) * 1.0); }
     return { at: [p[0] + lead, p[1], y], firm, out };
   }
   // Still at the start and the end: both feet on the ice
@@ -246,21 +249,27 @@ export async function buildProgram(o, rest = async () => {}) {
   function skate(T) {
     const h = tab(H, T), v = tab(V, T), lean = tab(LEAN, T), o1 = facing(T), yaw = h + o1, back = (1 - Math.cos(o1)) / 2, sgn = Math.cos(o1), i = footNow(T), s = strokes[i], p = strokes[i - 1] || s, u = clamp((T - s.t0) / .42, 0, 1), S = mix([p.foot === 'L' ? 1 : -1, p.dance ? 1 : 0, p.x || 0, p.twizzle ? 1 : 0], [s.foot === 'L' ? 1 : -1, s.dance ? 1 : 0, s.x || 0, s.twizzle ? 1 : 0], ease(u)), st = stands(T);
     const g = clamp((T - s.t0) / Math.max(.3, s.t1 - s.t0), 0, 1), long = s.begin || s.finish || s.hold ? .5 : 1, dip = (s.finish || s.last ? 0 : smooth(g, .55, 1)) * (1 - 0) + (s.begin && s.t0 >= 0 ? 0 : 1 - smooth(g, 0, .45));     // knee: deep at the change of foot, tall in between
-    const h0 = lerp(.885, .80, dip * long * (1 - .35 * S[1])) - .02 * S[1] - .025 * S[2] * (1 - .5 * back); const inside = Math.tanh(lean * 9), deg = lean * 57.3;
-    const pitch = lerp(9, 5, back) + 7 * dip * long + 4 * S[1] * Math.sin(T * 1.3), roll = deg * sgn, sway = S[0] * (1 - S[2] * .6);
+    const h0 = lerp(.925, .815, dip * long * (1 + .15 * S[1])) - .02 * S[1] - .025 * S[2] * (1 - .5 * back); const inside = Math.tanh(lean * 9), deg = lean * 57.3;
+    const pitch = lerp(6, 3, back) + 5 * dip * long + 4 * S[1] * Math.sin(T * 1.3), roll = deg * sgn, sway = S[0] * (1 - S[2] * .6);
     const r = { x: tab(X, T), z: tab(Z, T), rise: 0, h: lerp(h0, .948, st) - .86 * (1 - Math.cos(lean)), yaw, low: frame([pitch * (1 - st), roll * .8 + 2.5 * sway * (1 - st), (6 * sway + 10 * inside * sgn * S[2]) * (1 - st)]), arm: armsAt(T), palm: {}, give: { L: [0, 0, 0], R: [0, 0, 0] }, ball: {}, boot: {}, hint: {} };
-    const twist = 9 * sway * (1 - S[3]) + 20 * inside * (sgn * (1 - .0 * back)) * S[2] + 16 * S[1] * Math.sin(T * 1.9 + 1); r.rib = frame([(pitch * .75 + 3) * (1 - st) - 5 * st, roll * .75 - 3 * sway * (1 - st) + 5 * S[1] * Math.sin(T * 1.4), twist * (1 - st)]);
-    r.head = frame([4 - 9 * S[1] * Math.max(0, Math.sin(T * .9)) - 6 * st * (T > stop ? 1 : 0), roll * .35, clamp(lerp(14 * inside, 62 * Math.sign(inside * sgn || 1) * smooth(Math.abs(inside), 0, .25) , back) * (1 - S[3]) + twist * .35, -78, 78) * (1 - st)]);
+    const twist = 9 * sway * (1 - S[3]) + 20 * inside * (sgn * (1 - .0 * back)) * S[2] + 16 * S[1] * Math.sin(T * 1.9 + 1); r.rib = frame([(pitch * .45 - 2) * (1 - st) - 5 * st, roll * .75 - 3 * sway * (1 - st) + 5 * S[1] * Math.sin(T * 1.4), twist * (1 - st)]);
+    r.head = frame([-1 - 9 * S[1] * Math.max(0, Math.sin(T * .9)) - 6 * st * (T > stop ? 1 : 0), roll * .35, clamp(lerp(14 * inside, 62 * Math.sign(inside * sgn || 1) * smooth(Math.abs(inside), 0, .25) , back) * (1 - S[3]) + twist * .35, -78, 78) * (1 - st)]);
     for (const k of FOOT) { const f = foot(T, k), m = k === 'L' ? 1 : -1, at = f.at.slice(); const own = [m * .105 * Math.cos(o1), k === 'L' ? .03 : -.02]; const x = lerp(at[0], own[0], st), z = lerp(at[1], own[1], st), y = lerp(at[2], 0, st);
-      const bend = .045 + pitch / 57.3 * .30, q = turnY([x, 0, z], -o1); r.ball[k] = [q[0], y, q[2] + bend * (1 - st)]; r.firm = r.firm || {}; r.firm[k] = Math.max(f.firm, st);
-      const out = .32 * f.out + .1, tip = (.75 * f.out + .06) * (1 - r.firm[k]), a = m * out, c = Math.cos(tip), sn = Math.sin(tip), z0 = [Math.sin(a) * c, -sn, Math.cos(a) * c], x0 = [Math.cos(a), 0, -Math.sin(a)]; r.boot[k] = [x0, cross(z0, x0), z0]; r.hint[k] = [m * (.12 + .3 * f.out * (1 - r.firm[k])), .1, 1]; r.palm[k] = palmOf(r.arm[k][1]); }
-    const hold = [s, p].find(q => q.hold && T < q.t1); if (hold) { const w = ease((T - hold.t0 - .1) / 1.6) * (1 - ease((T - hold.t1 + 1.75) / 1.6)); if (w > 0) return held(r, hold, w, lean); }
+      const bend = .04 + pitch / 57.3 * .30, q = turnY([x, 0, z], -o1); r.ball[k] = [q[0], y, q[2] + bend * (1 - st)]; r.firm = r.firm || {}; r.firm[k] = Math.max(f.firm, st);
+      const out = .5 * f.out + .1, tip = (.75 * f.out + .06) * (1 - r.firm[k]), a = m * out, c = Math.cos(tip), sn = Math.sin(tip), z0 = [Math.sin(a) * c, -sn, Math.cos(a) * c], x0 = [Math.cos(a), 0, -Math.sin(a)]; r.boot[k] = [x0, cross(z0, x0), z0]; r.hint[k] = [m * (.12 + .5 * f.out * (1 - r.firm[k])), .1, 1]; r.palm[k] = palmOf(r.arm[k][1]); }
+    // No higher than the leg on the ice can reach, and arms that never hang quite still
+    for (const k of FOOT) { const m = k === 'L' ? 1 : -1, an = sub(r.ball[k], on(r.boot[k], BALL)), top = Math.sqrt(Math.max(.2, (D.thigh + D.shin - .008) ** 2 - (an[0] - m * D.hip) ** 2 - an[2] ** 2)) + an[1]; if (top < r.h) r.h = lerp(r.h, top, smooth(r.firm[k], .1, .9)); const lift = .06 * Math.sin(T * 1.55 + (m > 0 ? 0 : 1.1)) * (1 - st); r.arm[k] = r.arm[k].map((v, j) => unit([v[0], v[1] + lift * (j ? 1.3 : 1), v[2]])); }
+    const hold = [s, p].find(q => q.hold && T < q.t1); if (hold) { const d = Math.min(1.6, (hold.t1 - hold.t0) * .38), w = ease((T - hold.t0 - .1) / d) * (1 - ease((T - hold.t1 + d + .15) / d)); if (w > 0) return held(r, hold, w, lean); }
     return r;
   }
+  // Which way the chest opens is settled once for the whole position, from the curve in the middle of it
+  const sideOf = s => s.open || (s.open = tab(LEAN, (s.t0 + s.t1) / 2) > 0 ? -1 : 1);
   function held(r, s, w, lean) {
-    if (s.hold === 'spiral') { const Q = HELD.spiral, P = Q.P, t = { ...r, h: Q.h - .95 * (1 - Math.cos(lean)) - .01, low: tilt(P.low, lean * .8), rib: tilt(P.rib, lean * .8), head: tilt(P.head, lean * .3), arm: P.arm, palm: P.palm, ball: { L: [Q.ball[0] - Math.tan(lean) * .84, 0, Q.ball[1]], R: [Q.free[0], Q.h + Q.free[1], Q.free[2]] }, boot: { L: r.boot.L, R: P.boot.R }, hint: { L: [.02, 0, 1], R: [-.2, -.6, .3] } }; return { ...between(r, t, w, true), firm: { L: 1, R: r.firm.R * (1 - w) } }; }
+    if (HELD[s.hold]) { const Q = HELD[s.hold], P = Q.P, t = { ...r, h: Q.h - .95 * (1 - Math.cos(lean)) - .01, low: tilt(P.low, lean * .8), rib: tilt(P.rib, lean * .8), head: tilt(P.head, lean * .3), arm: P.arm, palm: P.palm, ball: { L: [Q.ball[0] - Math.tan(lean) * .84, 0, Q.ball[1]], R: [Q.free[0], Q.h + Q.free[1], Q.free[2]] }, boot: { L: r.boot.L, R: P.boot.R }, hint: { L: [.02, 0, 1], R: [-.2, -.6, .3] } }; return { ...between(r, t, w, true), firm: { L: 1, R: r.firm.R * (1 - w) } }; }
+    // Ina Bauer: the same open hips, but one knee deep in front, the other leg long behind, and the back arched
+    if (s.hold === 'bauer') { const side = sideOf(s), a = side * Math.PI / 2, lead = side > 0 ? 'R' : 'L', m = side > 0 ? -1 : 1, dir = q => { const z = [q, 0, 0]; return [cross([0, 1, 0], z), [0, 1, 0], z]; }, z = .03 + Math.tan(-side * lean) * .8, t = { ...r, h: .80, yaw: r.yaw + a, low: frame([-8, m * -4, 0]), rib: frame([-26, m * -3, 0]), head: frame([-20, 0, -side * 30]), arm: { L: ARMS.wide.L, R: ARMS.wide.R }, ball: { L: [], R: [] }, boot: { L: dir(1), R: dir(-1) }, hint: { L: [1, 0, .5], R: [-1, 0, .5] } }; for (const k of FOOT) { const q = k === 'L' ? 1 : -1; t.ball[k] = k === lead ? [q * .27, 0, z + .09] : [q * .52, 0, z - .07]; t.palm[k] = palmOf(t.arm[k][1]); } return { ...between(r, t, w, true), firm: { L: 1, R: Math.max(r.firm.R * (1 - w), smooth(w, .6, 1)) }, eagle: w }; }
     // Spread eagle: both blades on one line, heels together, chest open to the outside of the curve
-    const side = lean > 0 ? -1 : 1, a = side * Math.PI / 2, dir = q => { const z = [q, 0, 0]; return [cross([0, 1, 0], z), [0, 1, 0], z]; }, t = { ...r, h: .84, yaw: r.yaw + a, low: frame([-6, 0, 0]), rib: frame([-14, 0, 0]), head: frame([-4, 0, -side * 35]), arm: { L: ARMS.wide.L, R: ARMS.wide.R }, ball: { L: [.30, 0, .03 + Math.tan(Math.abs(lean)) * .84], R: [-.30, 0, .03 + Math.tan(Math.abs(lean)) * .84] }, boot: { L: dir(1), R: dir(-1) }, hint: { L: [1, 0, .5], R: [-1, 0, .5] } }; return { ...between(r, t, w, true), firm: { L: 1, R: Math.max(r.firm.R * (1 - w), smooth(w, .6, 1)) }, eagle: w };
+    const side = sideOf(s), a = side * Math.PI / 2, dir = q => { const z = [q, 0, 0]; return [cross([0, 1, 0], z), [0, 1, 0], z]; }, t = { ...r, h: .885, yaw: r.yaw + a, low: frame([-6, 0, 0]), rib: frame([-14, 0, 0]), head: frame([-4, 0, -side * 35]), arm: { L: ARMS.wide.L, R: ARMS.wide.R }, ball: { L: [.30, 0, .03 + Math.tan(-side * lean) * .84], R: [-.30, 0, .03 + Math.tan(-side * lean) * .84] }, boot: { L: dir(1), R: dir(-1) }, hint: { L: [1, 0, .5], R: [-1, 0, .5] } }; return { ...between(r, t, w, true), firm: { L: 1, R: Math.max(r.firm.R * (1 - w), smooth(w, .6, 1)) }, eagle: w };
   }
   const tilt = (f, a) => { const c = Math.cos(a), s = Math.sin(a); return f.map(v => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c, v[2]]); };
 

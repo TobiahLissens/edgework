@@ -17,6 +17,7 @@ const PROGRAMS: Record<string, [string[], number, number?]> = {
   'a free skate': [['3Lz+3T', '2A', '3F', 'FCSp4', '3Lo', 'StSq3', '3Lz', '3S+Eu+3S', 'CCoSp4', 'ChSq1', '3F+2A', 'LSp4'], 240],
   'a show': [['spiral', '2A', 'spread eagle', 'LSp2', 'wave to the crowd'], 100],
   'a plan that is far too tight': [['4T', '3Lo+2T+2Lo', '3A', 'USp1', '2S', 'StSq1', '3Lz<', '3Fe', 'CoSp2'], 60],
+  'every kind of spin': [['FCSp4', 'CSSp2', 'FCCoSp4', 'CLSp4', 'FUSp1', 'ina bauer', 'CCSp3', 'ChSq1'], 140],
   'no elements at all': [[], 60]
 };
 
@@ -47,6 +48,19 @@ describe('a whole program in 3D', () => {
     const p = await buildProgram({ items, length: 160, clip, high: [0, 0.25, 0.31, 0.42, 0.52], cache });
     expect(p.late).toEqual([]);
     for (const i of items) if (reads(i.code).kind === 'jump') expect(p.takeoffs).toContain(i.t);
+  }, 30000);
+
+  it('flies into a flying spin and changes foot when the code says so', async () => {
+    const down = async (code: string) => {
+      const p = await buildProgram({ items: [{ id: 'a', code, t: 15, dur: 14, x: 0, z: 0 }], length: 45, clip, high: [0, 0.25, 0.31, 0.42, 0.52], cache });
+      const e = p.placed[0], feet: string[] = [];
+      for (let t = e.at + 2.2; t < e.b - 3; t += 0.2) { const L = !!p.touch(t, 'L'), R = !!p.touch(t, 'R'), f = L === R ? '' : L ? 'L' : 'R'; if (f && feet[feet.length - 1] !== f) feet.push(f); }
+      return [p.takeoffs.length, feet.join('')];
+    };
+    expect(await down('CSp3')).toEqual([0, 'L']);
+    expect(await down('FCSp3')).toEqual([1, 'R']);
+    expect(await down('CCoSp4')).toEqual([0, 'LR']);
+    expect(await down('FCCoSp4')).toEqual([1, 'RL']);
   }, 30000);
 
   it('glides on its blades, not across them', async () => {
