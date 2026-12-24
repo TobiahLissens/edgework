@@ -61,40 +61,26 @@ for (const [w, d, ry] of [[62, 13, 0], [62, 13, Math.PI], [40, 27, Math.PI / 2],
   const cm = crowd.clone(); cm.repeat.set(w / 56, 1); cm.offset.x = ry * .17; cm.needsUpdate = true; put(new THREE.PlaneGeometry(w + 14, 12.5), plain(cm, '#aab2c2'), 6.4, -d - 4.6, -.55); put(new THREE.PlaneGeometry(w + 24, 1), plain(null, '#101a2e'), 12, -d - 8.2);
   for (let i = -5; i <= 5; i++) for (const y of [13.4, 14.8]) { const o = put(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glow, color: i % 2 ? '#fff4e2' : '#dfeaff', transparent: true, depthWrite: false, fog: false, opacity: .85 }), y, -d - 10); o.position.x = i * w / 11 + (y > 14 ? 1.4 : 0); }
 }
-// Ice: cut up by earlier skaters, and it mirrors what stands on it. Red: fresh white cuts, green: old grooves, blue: cloudy patches.
+// Ice: even and cool, cut up by earlier skaters. Red: fresh white cuts, green: old grooves. No reflections or cloudy
+// patches on purpose: on this pale ice they read as smudges.
 const scuffs = sketch(1024, 1024, (c, w) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, w); c.globalCompositeOperation = 'lighter';
   const wrap = (x, y, r, f) => { for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) if (x + ox + r > 0 && x + ox - r < w && y + oy + r > 0 && y + oy - r < w) f(x + ox, y + oy); };
-  for (let i = 0; i < 150; i++) { const r = 40 + rnd() * 130; wrap(rnd() * w, rnd() * w, r, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,255,.16)'); g.addColorStop(1, 'rgba(0,0,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }); }
   c.lineCap = 'round';
   for (let i = 0; i < 900; i++) { const r = 50 + rnd() ** 2 * 900, a = rnd() * 7, l = (40 + rnd() * 420) / r, old = rnd() < .45, o = .10 + rnd() ** 3 * .55, d = .5 + rnd() * .7; c.strokeStyle = old ? `rgba(0,255,0,${o * .8})` : `rgba(255,0,0,${o})`; c.lineWidth = d; wrap(rnd() * w, rnd() * w, r, (x, y) => { c.beginPath(); c.arc(x, y, r, a, a + Math.min(l, 5)); c.stroke(); }); }
 }, false);
-const mirrorRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 0 }), mirrorCam = new THREE.PerspectiveCamera(), mirrorM = { value: new THREE.Matrix4() };
-const iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .34, envMapIntensity: .5, color: '#ffffff' }), under = { value: new THREE.Vector2() }; iceM.onBeforeCompile = sh => { sh.uniforms.mir = { value: mirrorRT.texture }; sh.uniforms.mirM = mirrorM; sh.uniforms.under = under;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mirM; varying vec4 vMir; varying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wp = modelMatrix * vec4(transformed, 1.); vWp = wp.xyz; vMir = mirM * wp;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mir; uniform vec2 under; varying vec4 vMir; varying vec3 vWp; vec3 cut;')
+const under = { value: new THREE.Vector2() }, iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .5, envMapIntensity: .5, color: '#ffffff' }); iceM.onBeforeCompile = sh => { sh.uniforms.under = under;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 under; varying vec3 vWp;')
   // Two sizes of the same marks, turned against each other, so no pattern shows
-  .replace('#include <map_fragment>', `vec2 q = vWp.xz; vec3 near = texture2D(map, q / 3.1).rgb, wide = texture2D(map, mat2(.8, .6, -.6, .8) * q / 8.3 + .37).rgb; cut = min(near + wide * .8, 1.);
-  diffuseColor.rgb = vec3(mix(.755, .80, smoothstep(.1, .75, cut.b * .6))); diffuseColor.rgb *= 1. - cut.g * .26; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), cut.r * .6);`)
-  .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = min(1., roughness + .10 * cut.b + .4 * max(cut.r, cut.g));')
+  .replace('#include <map_fragment>', `vec2 q = vWp.xz; vec2 cut = min(texture2D(map, q / 3.1).rg + texture2D(map, mat2(.8, .6, -.6, .8) * q / 8.3 + .37).rg * .8, 1.);
+  diffuseColor.rgb = vec3(.70);`)
+  // The light falls off away from her, and the ice keeps one cool tint
   .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
-{ vec2 m = vMir.xy / vMir.w + (cut.rg - .15) * .006; float c = abs(normalize(cameraPosition - vWp).y), F = .10 + .34 * pow(1. - c, 2.6); vec3 sum = vec3(0.); float W = 0.;
-  float soft = mix(.5, 1.7, smoothstep(.1, 3.5, distance(vWp.xz, under)));                                        // sharp under her feet, softer further off
-  float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = -4; i <= 4; i++) for (int k = -1; k <= 1; k++) { vec2 o = vec2(float(k) * .0030, (float(i) + j - .5) * .0062) * soft; float w = exp(-float(i * i) * .09 - float(k * k) * .5); sum += texture2D(mir, m + o).rgb * w; W += w; }
-  F *= 1. - .55 * max(cut.r, cut.g * .6) - .18 * cut.b; 
-  // Light falls off away from her. A reflection stays well below the ice itself, and never colours it:
-  // white boots and boards would glow, blue boards and a red dress would turn it pink.
-  float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .03), lit = dot(pow(gl_FragColor.rgb, vec3(2.2)), vec3(.2126, .7152, .0722)) * mix(1.14, 1.34, pool), back = min(dot(pow(sum / W, vec3(2.2)), vec3(.2126, .7152, .0722)) * .7, lit * .42);
-  vec3 all = (lit * (1. - F) + back * F) * mix(vec3(.89, 1.02, 1.14), vec3(.94, 1.01, 1.08), pool); gl_FragColor.rgb = pow(min(all, 1.), vec3(1. / 2.2)); }`); };
+{ float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .03), lit = dot(pow(gl_FragColor.rgb, vec3(2.2)), vec3(.2126, .7152, .0722)) * mix(.86, 1.06, pool); lit = mix(lit * (1. - .30 * cut.g), 1., .55 * cut.r);
+  gl_FragColor.rgb = pow(min(lit * mix(vec3(.89, 1.02, 1.14), vec3(.94, 1.01, 1.08), pool), 1.), vec3(1. / 2.2)); }`); };
 const ice = add(scene, new THREE.PlaneGeometry(80, 80), iceM, 0, 0, 0, false); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true;
 for (const x of [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, 26), mat('#5f95c6', .6), x, .002, 0, false); l.rotation.x = -Math.PI / 2; l.receiveShadow = true; }
-// First what the ice reflects, then the picture itself. The reflection goes through the same colour steps as the picture
-// (isXRRenderTarget), so the graphics card can use the same programs for both: compiling them is most of the loading time.
-mirrorRT.isXRRenderTarget = true; mirrorRT.texture.colorSpace = THREE.SRGBColorSpace;
-function draw() {
-  mirrorCam.copy(camera); mirrorCam.position.y *= -1; mirrorCam.up.set(0, 1, 0); mirrorCam.lookAt(aim.x, -aim.y, aim.z); mirrorCam.updateMatrixWorld(); mirrorM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
-  ice.visible = marks.visible = false; for (const o of small) o.visible = false; under.value.set(aim.x, aim.z); gl.setRenderTarget(mirrorRT); gl.render(scene, mirrorCam); gl.setRenderTarget(null); ice.visible = marks.visible = true; for (const o of small) o.visible = true;
-  gl.shadowMap.autoUpdate = false; gl.render(scene, camera); gl.shadowMap.autoUpdate = true;
-}
+function draw() { under.value.set(aim.x, aim.z); gl.render(scene, camera); }
 const aim = new THREE.Vector3();
 
 const sm = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -109,8 +95,6 @@ const bones = SK.bones.map(n => { const b = new THREE.Bone(); b.position.set(...
 body.updateMatrixWorld(true); const skel = new THREE.Skeleton(bones), at0 = new THREE.Matrix4();
 /** Shapes her face can take, and the meshes that follow them. */
 const SHAPES = ['blink', 'smile', 'effort'], moods = [];
-/** Too small to see in the ice, so left out of the reflection. */
-const small = [];
 /** Reads n numbers of `c` per point, stored as the step from the point before, which makes the file a good deal smaller. */
 function steps([at, n], c, out) {
   const two = out.BYTES_PER_ELEMENT > 1, src = new Uint8Array(buf, at, two ? n * 2 : n), m = n / c;
@@ -172,9 +156,9 @@ const M_ = {}; M_.body = part('body', skin);
 { const m = new THREE.MeshStandardMaterial({ map: tex('eyes.png'), alphaTest: .5, roughness: .09, envMapIntensity: .75, color: '#efe9e6' }), sock = J.eyeL;
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <map_fragment>', `#include <map_fragment>
 { vec2 o = vec2(abs(vR.x) - ${sock[0].toFixed(4)}, vR.y - ${sock[1].toFixed(4)}); float lid = smoothstep(.0085, .001, o.y), side = 1. - smoothstep(.007, .0155, abs(o.x)); diffuseColor.rgb *= (.30 + .70 * lid) * (.45 + .55 * side); }   // the lids and lashes shade the eye`); };
-  small.push(part('eyes', m, false)); }
-{ const m = new THREE.MeshStandardMaterial({ map: tex('brows.png'), transparent: true, opacity: .78, depthWrite: false, roughness: .9 }); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vec3(.205, .115, .055);'); }; small.push(part('brows', m, false)); }
-{ const m = new THREE.MeshBasicMaterial({ map: tex('lashes.png'), color: '#0e0906', transparent: true, depthWrite: false, side: THREE.DoubleSide }); small.push(part('lashes', m, false)); }
+  part('eyes', m, false); }
+{ const m = new THREE.MeshStandardMaterial({ map: tex('brows.png'), transparent: true, opacity: .78, depthWrite: false, roughness: .9 }); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vec3(.205, .115, .055);'); }; part('brows', m, false); }
+{ const m = new THREE.MeshBasicMaterial({ map: tex('lashes.png'), color: '#0e0906', transparent: true, depthWrite: false, side: THREE.DoubleSide }); part('lashes', m, false); }
 
 // Hair: brown, darker at the root, lighter towards the ends. Light runs along a hair instead of bouncing off a flat surface.
 const TIE = V(...J.tie), WAY = V(0, .42, -1).normalize();
@@ -374,7 +358,7 @@ function paint() {
   raf = 0; if (!alive || !M) return;
   if (dirty) { dirty = false; place(); draw(); }
 }
-function size() { const r = host.getBoundingClientRect(); if (!r.width || !r.height) return; gl.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); const pr = Math.min(1, 900 / Math.max(r.width, r.height)); mirrorRT.setSize(Math.round(r.width * pr), Math.round(r.height * pr)); redraw(); }
+function size() { const r = host.getBoundingClientRect(); if (!r.width || !r.height) return; gl.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); redraw(); }
 const ro = new ResizeObserver(size), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) redraw(); });
 
 // Drag to look around. Vertical swipes still scroll the page on a phone.
@@ -407,6 +391,6 @@ return {
   },
   /** Go to a moment, in seconds from take-off. Returns the turns made so far. */
   show(at) { t = Math.min(M.END, Math.max(M.START, at)); redraw(); return M.state(t).done; },
-  destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); canvas.remove(); scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); scene.environment?.dispose(); mirrorRT.dispose(); gl.dispose(); gl.forceContextLoss(); }
+  destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); canvas.remove(); scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); scene.environment?.dispose(); gl.dispose(); gl.forceContextLoss(); }
 };
 }
