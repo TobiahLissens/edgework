@@ -66,25 +66,25 @@ const scuffs = sketch(1024, 1024, (c, w) => { c.fillStyle = '#000'; c.fillRect(0
   const wrap = (x, y, r, f) => { for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) if (x + ox + r > 0 && x + ox - r < w && y + oy + r > 0 && y + oy - r < w) f(x + ox, y + oy); };
   for (let i = 0; i < 150; i++) { const r = 40 + rnd() * 130; wrap(rnd() * w, rnd() * w, r, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,255,.16)'); g.addColorStop(1, 'rgba(0,0,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }); }
   c.lineCap = 'round';
-  for (let i = 0; i < 900; i++) { const r = 50 + rnd() ** 2 * 900, a = rnd() * 7, l = (40 + rnd() * 420) / r, old = rnd() < .45, o = .12 + rnd() ** 3 * .8, d = .5 + rnd() * .9; c.strokeStyle = old ? `rgba(0,255,0,${o * .8})` : `rgba(255,0,0,${o})`; c.lineWidth = d; wrap(rnd() * w, rnd() * w, r, (x, y) => { c.beginPath(); c.arc(x, y, r, a, a + Math.min(l, 5)); c.stroke(); }); }
-  for (let i = 0; i < 26; i++) { const x = rnd() * w, y = rnd() * w, a = rnd() * 7; for (let k = 0; k < 9; k++) { const q = a + rnd() * .5, m = 4 + rnd() * 16, u = x + rnd() * 9, v = y + rnd() * 9; c.strokeStyle = `rgba(255,0,0,${.2 + rnd() * .5})`; c.lineWidth = .6 + rnd(); c.beginPath(); c.moveTo(u, v); c.lineTo(u + Math.cos(q) * m, v + Math.sin(q) * m); c.stroke(); } } }, false);
+  for (let i = 0; i < 900; i++) { const r = 50 + rnd() ** 2 * 900, a = rnd() * 7, l = (40 + rnd() * 420) / r, old = rnd() < .45, o = .10 + rnd() ** 3 * .55, d = .5 + rnd() * .7; c.strokeStyle = old ? `rgba(0,255,0,${o * .8})` : `rgba(255,0,0,${o})`; c.lineWidth = d; wrap(rnd() * w, rnd() * w, r, (x, y) => { c.beginPath(); c.arc(x, y, r, a, a + Math.min(l, 5)); c.stroke(); }); }
+}, false);
 const mirrorRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 0 }), mirrorCam = new THREE.PerspectiveCamera(), mirrorM = { value: new THREE.Matrix4() };
 const iceM = new THREE.MeshStandardMaterial({ map: scuffs, roughness: .34, envMapIntensity: .5, color: '#ffffff' }), under = { value: new THREE.Vector2() }; iceM.onBeforeCompile = sh => { sh.uniforms.mir = { value: mirrorRT.texture }; sh.uniforms.mirM = mirrorM; sh.uniforms.under = under;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mirM; varying vec4 vMir; varying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wp = modelMatrix * vec4(transformed, 1.); vWp = wp.xyz; vMir = mirM * wp;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mir; uniform vec2 under; varying vec4 vMir; varying vec3 vWp; vec3 cut;')
   // Two sizes of the same marks, turned against each other, so no pattern shows
   .replace('#include <map_fragment>', `vec2 q = vWp.xz; vec3 near = texture2D(map, q / 3.1).rgb, wide = texture2D(map, mat2(.8, .6, -.6, .8) * q / 8.3 + .37).rgb; cut = min(near + wide * .8, 1.);
-  diffuseColor.rgb = mix(vec3(.66, .81, .93), vec3(.84, .92, .97), smoothstep(.1, .75, cut.b * .6)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .58, .74), cut.g * .42); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), cut.r * .85);`)
+  diffuseColor.rgb = vec3(mix(.70, .82, smoothstep(.1, .75, cut.b * .6))); diffuseColor.rgb *= 1. - cut.g * .26; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95), cut.r * .6);`)
   .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = min(1., roughness + .10 * cut.b + .4 * max(cut.r, cut.g));')
   .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
-{ vec2 m = vMir.xy / vMir.w + (cut.rg - .15) * .006; float c = abs(normalize(cameraPosition - vWp).y), F = .12 + .62 * pow(1. - c, 2.6); vec3 sum = vec3(0.); float W = 0.;
-  float soft = mix(.25, 1., smoothstep(.1, 2.6, distance(vWp.xz, under)));                                        // sharp under her feet, softer further off
+{ vec2 m = vMir.xy / vMir.w + (cut.rg - .15) * .006; float c = abs(normalize(cameraPosition - vWp).y), F = .10 + .34 * pow(1. - c, 2.6); vec3 sum = vec3(0.); float W = 0.;
+  float soft = mix(.5, 1.7, smoothstep(.1, 3.5, distance(vWp.xz, under)));                                        // sharp under her feet, softer further off
   float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = -4; i <= 4; i++) for (int k = -1; k <= 1; k++) { vec2 o = vec2(float(k) * .0030, (float(i) + j - .5) * .0062) * soft; float w = exp(-float(i * i) * .09 - float(k * k) * .5); sum += texture2D(mir, m + o).rgb * w; W += w; }
-  F *= 1. - .55 * max(cut.r, cut.g * .6) - .18 * cut.b; float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .035);                                                 // the light is brightest where she skates
-  vec3 lit = pow(gl_FragColor.rgb, vec3(2.2)) * mix(vec3(.96, 1.10, 1.22), vec3(1.24, 1.32, 1.38), pool), back = pow(sum / W, vec3(2.2)) * vec3(.9, 1.04, 1.); lit = lit / (1. + .06 * lit * lit);
-  // Reflections make the ice lighter or darker, but hardly colour it: blue boards or a red dress would turn it pink
-  vec3 all = lit * (1. - F * .8) + back * F; float l = dot(all, vec3(.2126, .7152, .0722)); all = mix(l * 1.13 * mix(vec3(.72, 1.05, 1.27), vec3(.87, 1.03, 1.11), smoothstep(.35, 1., l)), all, .1);
-  all.r = min(all.r, all.g * .97); all.g = max(all.g, (all.r + all.b) * .5); gl_FragColor.rgb = pow(min(all, 1.), vec3(1. / 2.2)); }`); };
+  F *= 1. - .55 * max(cut.r, cut.g * .6) - .18 * cut.b; 
+  // Light falls off away from her. A reflection stays well below the ice itself, and never colours it:
+  // white boots and boards would glow, blue boards and a red dress would turn it pink.
+  float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .03), lit = dot(pow(gl_FragColor.rgb, vec3(2.2)), vec3(.2126, .7152, .0722)) * mix(1.14, 1.34, pool), back = min(dot(pow(sum / W, vec3(2.2)), vec3(.2126, .7152, .0722)) * .7, lit * .42);
+  vec3 all = (lit * (1. - F) + back * F) * mix(vec3(.89, 1.02, 1.14), vec3(.94, 1.01, 1.08), pool); gl_FragColor.rgb = pow(min(all, 1.), vec3(1. / 2.2)); }`); };
 const ice = add(scene, new THREE.PlaneGeometry(80, 80), iceM, 0, 0, 0, false); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true;
 for (const x of [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, 26), mat('#5f95c6', .6), x, .002, 0, false); l.rotation.x = -Math.PI / 2; l.receiveShadow = true; }
 // First what the ice reflects, then the picture itself. The reflection goes through the same colour steps as the picture
