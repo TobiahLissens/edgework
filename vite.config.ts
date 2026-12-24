@@ -33,7 +33,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The PDF reader is only needed to import a score sheet: fetched on first use, then cached.
         // The same goes for the 3D skater on the jump pages.
-        globIgnores: ['**/assets/pdf-*.js', '**/assets/pdf.worker*', '**/assets/skater3d-*', '**/assets/s3d-*'],
+        globIgnores: ['**/assets/pdf-*.js', '**/assets/pdf.worker*', '**/assets/skater3d-*', '**/assets/s3d-*', '**/assets/cloth.worker-*'],
         cleanupOutdatedCaches: true,
         // Every address opens the app shell offline, except files meant for crawlers.
         navigateFallbackDenylist: [/\.(xml|txt)$/],
@@ -46,7 +46,7 @@ export default defineConfig(({ isSsrBuild }) => ({
             options: { cacheName: 'pdf-reader', expiration: { maxEntries: 6 } }
           },
           {
-            urlPattern: ({ url }) => /\/assets\/(skater3d|s3d)-/.test(url.pathname),
+            urlPattern: ({ url }) => /\/assets\/(skater3d|s3d|cloth\.worker)-/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'skater-3d', expiration: { maxEntries: 40 } }
           },

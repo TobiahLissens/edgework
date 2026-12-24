@@ -149,7 +149,7 @@ export function build(clip, o = {}) {
     return { t, x: c[0], z: c[2], done: Math.max(0, (face(stop) - y00) / TAU), spin: Math.max(0, rate(t)), rise: t > 0 && t < T ? Math.max(0, hipAt(t)[1] - A0[1] + up) : 0, pose: p };
   }
   // Lines the blades leave
-  const tr = { L: [], R: [] }; for (let t = START; t <= END; t += 1 / 120) { const s = state(t); for (const k of 'LR') { const b = BLADE.map(q => add(s.pose.an[k], on(s.pose.boot[k], q))), y = Math.min(...b.map(v => v[1])), m = b[2]; if ((t <= .01 || t >= T - .02) && y < .022) tr[k].push({ t, x: m[0] + s.x, z: m[2] + s.z }); } }
+  const tr = { L: [], R: [] }; for (let t = START; t <= (o.lines === false ? START - 1 : END); t += 1 / 120) { const s = state(t); for (const k of 'LR') { const b = BLADE.map(q => add(s.pose.an[k], on(s.pose.boot[k], q))), y = Math.min(...b.map(v => v[1])), m = b[2]; if ((t <= .01 || t >= T - .02) && y < .022) tr[k].push({ t, x: m[0] + s.x, z: m[2] + s.z }); } }
   const strokes = []; for (const k of 'LR') { let s = []; const end = () => { if (s.length > 8) strokes.push({ foot: k, pts: s }); s = []; }; for (const p of tr[k]) { const l = s[s.length - 1]; if (l && (p.t - l.t > .03 || Math.hypot(p.x - l.x, p.z - l.z) > .12)) end(); s.push(p); } end(); }
   for (const s of strokes) { const q = s.pts.map(p => [p.x, p.z]), n = q.length; s.pts.forEach((p, i) => { let x = 0, z = 0, w = 0; const r = Math.min(9, i, n - 1 - i); for (let d = -r; d <= r; d++) { x += q[i + d][0]; z += q[i + d][1]; w++; } p.x = x / w; p.z = z / w; }); s.long = s.pts.reduce((a, p, i) => a + (i ? Math.hypot(p.x - s.pts[i - 1].x, p.z - s.pts[i - 1].z) : 0), 0); }
   strokes.splice(0, strokes.length, ...strokes.filter(s => s.long > .3));
@@ -158,3 +158,7 @@ export function build(clip, o = {}) {
   const e = state(T), heel = add(e.pose.an.R, on(e.pose.boot.R, [0, -.13, .02])), z = e.pose.boot.R[2];
   return { clip, T, T0, START, END, PRE, own, short, state, strokes, peak, high, length: Math.hypot(e.x, e.z), airTurns: (face(T) - face(0)) / TAU, own0, size, land: { x: e.x + heel[0], z: e.z + heel[2], a: Math.atan2(z[0], z[2]) } };
 }
+
+/** Shared with the spins and the skating in between. */
+export const kit = { reach, blend, MIX, SPINE, BLADE, add, sub, mul, dot, cross, unit, len, on, off, fromYZ, clamp, smooth };
+export { D };

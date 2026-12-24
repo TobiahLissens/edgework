@@ -2,7 +2,8 @@
 // Loaded on demand (see components/Jump3D.tsx); nothing here runs while pages are pre-rendered.
 import * as THREE from 'three';
 import { build } from './movement.js';
-import { bake, outside, KEEP, SKIRT, TAIL } from './cloth.js';
+import { buildProgram } from './program.js';
+import { bake, girthOf, outside, KEEP, SKIRT, TAIL, TICK } from './cloth.js';
 
 const urls = import.meta.glob('./assets/*', { query: '?url', import: 'default', eager: true });
 const url = n => urls[`./assets/s3d-${n}`];
@@ -13,6 +14,8 @@ const once = n => { if (!cache.has(n)) cache.set(n, json(n).catch(e => { cache.d
 
 /** Where you start watching from: the side. Dragging turns it. */
 const START_VIEW = { az: 0, el: .1, d: 4.6, y: .95 };
+/** The same for a whole program: from the judges' side, further back and higher, like the main camera at a competition. */
+const RINK_VIEW = { az: 0, el: .22, d: 7.2, y: .95 };
 /** Jump height in metres for one to four turns. */
 const HIGH = [0, .25, .31, .42, .52];
 /** The recording that guides each jump: the filmed ones are doubles, triples and the single and double Axel. */
@@ -26,18 +29,18 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('color = AgXOutsetMatrix * color;', 'float gy = dot(color, vec3(.2126, .7152, .0722)); color = pow(max(color, 0.), vec3(1.28)); gy = pow(gy, 1.28); color = max(gy + 1.32 * (color - gy), 0.);\n\tcolor = AgXOutsetMatrix * color;');
 
 /** Puts a 3D view in `host`. Rejects when the browser has no WebGL or the files do not load. */
-export async function createView(host, { onLost, first } = {}) {
+export async function createView(host, { onLost, first, rink } = {}) {
 if (first) once(`clip-${guide(first.jump, first.turns)}.json`).catch(() => {});   // everything at once, not one after the other
 const font = Promise.race([document.fonts?.load('italic 700 40px "Playfair Display"').catch(() => {}), new Promise(ok => setTimeout(ok, 300))]);
 const SK = await once('body.json'), J = SK.joints; await font;
 const bin = Uint8Array.from(atob(SK.data), c => c.charCodeAt(0));
 const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const canvas = document.createElement('canvas');
-let M, S = { cw: false }, t = 0, cam = { ...START_VIEW }, dirty = false, alive = true, seen = true, raf = 0;
+let M, S = { cw: false }, t = 0, cam = { ...(rink ? RINK_VIEW : START_VIEW) }, dirty = false, alive = true, seen = true, raf = 0;
 const gl = new THREE.WebGLRenderer({ canvas, antialias: true });
 gl.debug.checkShaderErrors = false; gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1.5; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, .05, 80);
-scene.background = new THREE.Color('#05080f'); scene.fog = new THREE.Fog('#0a1120', 22, 60);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, .05, rink ? 120 : 80);
+scene.background = new THREE.Color('#05080f'); scene.fog = new THREE.Fog('#0a1120', rink ? 40 : 22, rink ? 110 : 60);
 // Every different kind of material is a program to compile, so all the small things share this one
 const mat = (c, r = .65, metalness = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness, side: THREE.DoubleSide });
 const add = (p, g, m, x = 0, y = 0, z = 0, sh = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = sh; p.add(o); return o; };
@@ -55,9 +58,10 @@ const crowd = sketch(1024, 256, (c, w, h) => { c.fillStyle = '#0b101b'; c.fillRe
 const board = sketch(1024, 64, (c, w, h) => { c.fillStyle = '#14366f'; c.fillRect(0, 0, w, h); c.fillStyle = '#dfe7f0'; c.fillRect(w / 2, 0, w / 2, h); c.fillStyle = '#f4f7fb'; c.font = 'italic 700 40px "Playfair Display",Georgia,serif'; c.textAlign = 'center'; c.fillText('Edgework', w * .25, 43); c.fillStyle = '#14366f'; c.fillText('Edgework', w * .75, 43); const t = document.createElement('canvas'); t.width = w / 2.5; t.height = h / 2.5; t.getContext('2d').drawImage(c.canvas, 0, 0, t.width, t.height); c.drawImage(t, 0, 0, w, h); });
 const glow = sketch(64, 64, c => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(.7, '#ffffffcc'); g.addColorStop(1, '#fff0'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
 const plain = (map, c = '#fff') => new THREE.MeshBasicMaterial({ map, color: c });
-for (const [w, d, ry] of [[62, 13, 0], [62, 13, Math.PI], [40, 27, Math.PI / 2], [40, 27, -Math.PI / 2]]) {
+const rails = [];      // the boards themselves are only drawn from the inside, so they never hide her
+for (const [w, d, ry] of rink ? [[62, 15, 0], [62, 15, Math.PI], [32, 30, Math.PI / 2], [32, 30, -Math.PI / 2]] : [[62, 13, 0], [62, 13, Math.PI], [40, 27, Math.PI / 2], [40, 27, -Math.PI / 2]]) {
   const g = new THREE.Group(); g.rotation.y = ry; scene.add(g); const put = (geo, m, y, z, rx = 0) => { const o = add(g, geo, m, 0, y, z, false); o.rotation.x = rx; return o; };
-  const bm = board.clone(); bm.repeat.set(w / 14, 1); bm.needsUpdate = true; put(new THREE.PlaneGeometry(w, .92), plain(bm, '#c9d2de'), .66, -d); put(new THREE.PlaneGeometry(w, .2), plain(null, '#b99a2c'), .1, -d); put(new THREE.BoxGeometry(w, .07, .16), plain(null, '#6d8fb8'), 1.14, -d);
+  const bm = board.clone(); bm.repeat.set(w / 14, 1); bm.needsUpdate = true; put(new THREE.PlaneGeometry(w, .92), plain(bm, '#c9d2de'), .66, -d); put(new THREE.PlaneGeometry(w, .2), plain(null, '#b99a2c'), .1, -d); rails.push([put(new THREE.BoxGeometry(w, .07, .16), plain(null, '#6d8fb8'), 1.14, -d), Math.sin(ry) * -d, Math.cos(ry) * -d]);
   const cm = crowd.clone(); cm.repeat.set(w / 56, 1); cm.offset.x = ry * .17; cm.needsUpdate = true; put(new THREE.PlaneGeometry(w + 14, 12.5), plain(cm, '#aab2c2'), 6.4, -d - 4.6, -.55); put(new THREE.PlaneGeometry(w + 24, 1), plain(null, '#101a2e'), 12, -d - 8.2);
   for (let i = -5; i <= 5; i++) for (const y of [13.4, 14.8]) { const o = put(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glow, color: i % 2 ? '#fff4e2' : '#dfeaff', transparent: true, depthWrite: false, fog: false, opacity: .85 }), y, -d - 10); o.position.x = i * w / 11 + (y > 14 ? 1.4 : 0); }
 }
@@ -79,7 +83,7 @@ const under = { value: new THREE.Vector2() }, iceM = new THREE.MeshStandardMater
 { float pool = exp(-dot(vWp.xz - under, vWp.xz - under) * .03), lit = dot(pow(gl_FragColor.rgb, vec3(2.2)), vec3(.2126, .7152, .0722)) * mix(.86, 1.06, pool); lit = mix(lit * (1. - .30 * cut.g), 1., .55 * cut.r);
   gl_FragColor.rgb = pow(min(lit * mix(vec3(.89, 1.02, 1.14), vec3(.94, 1.01, 1.08), pool), 1.), vec3(1. / 2.2)); }`); };
 const ice = add(scene, new THREE.PlaneGeometry(80, 80), iceM, 0, 0, 0, false); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true;
-for (const x of [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, 26), mat('#5f95c6', .6), x, .002, 0, false); l.rotation.x = -Math.PI / 2; l.receiveShadow = true; }
+for (const x of rink ? [-9, 9, 0] : [-9, 9]) { const l = add(scene, new THREE.PlaneGeometry(.3, rink ? 30 : 26), mat(x ? '#5f95c6' : '#c9717a', .6), x, .002, 0, false); l.rotation.x = -Math.PI / 2; l.receiveShadow = true; }
 function draw() { under.value.set(aim.x, aim.z); gl.render(scene, camera); }
 const aim = new THREE.Vector3();
 
@@ -232,7 +236,7 @@ const { NA, NS } = SKIRT, FA = NA * 2, FS = NS * 2, hipR = new Float32Array(NA +
   const ix = [], n = skV.length / 3; for (let s = 0; s < FS; s++) for (let a = 0; a < FA; a++) { const i = s * (FA + 1) + a, j = i + FA + 1; ix.push(i, j, i + 1, i + 1, j, j + 1); } skG.setIndex(ix); skG.setAttribute('position', new THREE.BufferAttribute(skV, 3)); skG.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); skG.setAttribute('around', new THREE.BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => i % 2 ? Math.floor((i >> 1) / (FA + 1)) / FS : ((i >> 1) % (FA + 1)) / FA), 2)); }
 /** How far the hips stick out, by direction and depth below the waistband; the skirt slides over them. */
 const GD = 9, girths = new Float32Array(48 * GD); { const p = M_.body.geometry.attributes.position, by = 1.0 - J.pelvis[1]; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i) + .01, d = (1.0 - y) / .02; if (d < -.6 || d > GD - .4 || Math.abs(x) > .2) continue; const a = (Math.atan2(x, z) / (2 * Math.PI) + 1) % 1 * 48, r = Math.hypot(x, z); for (let e = -1; e <= 1; e++) for (let q = -2; q <= 2; q++) { const k = Math.round(d) + e; if (k < 0 || k >= GD) continue; const j = k * 48 + (Math.round(a) + q + 48) % 48; girths[j] = Math.max(girths[j], r); } } }
-const girth = (a, d) => { const k = d / .02; if (k < -.5 || k > GD - 1) return 0; const x = (a / (2 * Math.PI) + 1) % 1 * 48, i = Math.floor(x), u = x - i, r = Math.max(0, Math.round(k)) * 48; return girths[r + i % 48] * (1 - u) + girths[r + (i + 1) % 48] * u; };
+const girth = girthOf(girths, GD);
 const skirt = new THREE.Mesh(skG, new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: .72, sheen: 1, sheenColor: '#6a1022', sheenRoughness: .4, side: THREE.DoubleSide, envMapIntensity: .55 }));
 skirt.material.onBeforeCompile = sh => {                       // the same plain fabric, thin enough to let a little light through
   sh.uniforms.wine = { value: new THREE.Color(WINE) };
@@ -249,8 +253,8 @@ function waistNow(out) { const mesh = M_.body, P = mesh.geometry.attributes.posi
   for (let k = 0; k < 6; k++) { const c = out.slice(); for (let a = 0; a < NA; a++) for (let q = 0; q < 3; q++) out[a * 3 + q] = (c[((a + NA - 1) % NA) * 3 + q] + 2 * c[a * 3 + q] + c[((a + 1) % NA) * 3 + q]) / 4; } return out; }
 /** The skirt as it was worked out for this moment: 80 threads, drawn twice as fine. f: hip frame; k: which kept picture. */
 const drapeNow = new Float32Array(NA * (NS + 1) * 3), waistV = new Float32Array(NA * 3), one = new Float32Array(3);
-function drape(f, k) {
-  const i0 = Math.min(M.cloth.frames - 1, Math.floor(k)), i1 = Math.min(M.cloth.frames - 1, i0 + 1), u = k - i0, n = NA * (NS + 1), S0 = M.cloth.skirt; waistNow(waistV);
+function drape(f, k, S0 = M.cloth.skirt, frames = M.cloth.frames) {
+  const i0 = Math.min(frames - 1, Math.floor(k)), i1 = Math.min(frames - 1, i0 + 1), u = k - i0, n = NA * (NS + 1); waistNow(waistV);
   for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) one[c] = S0[(i0 * n + i) * 3 + c] * (1 - u) + S0[(i1 * n + i) * 3 + c] * u; outside(f, one, 0, drapeNow, i * 3); } drapeNow.set(waistV);
   const cub = (a, b, c, d) => (9 * (b + c) - a - d) / 16, W = FA + 1;
   for (let s = 0; s <= NS; s++) for (let a = 0; a < NA; a++) for (let c = 0; c < 3; c++) { const g = q => drapeNow[(s * NA + (a + q + NA) % NA) * 3 + c], o = (2 * s * W + 2 * a) * 3 + c; skV[o] = g(0); skV[o + 3] = cub(g(-1), g(0), g(1), g(2)); }
@@ -284,14 +288,25 @@ function ribbon(pts, w, m, y) {
 }
 
 function clearMarks() { marks.children.slice().forEach(o => { marks.remove(o); o.geometry.dispose(); o.material.dispose(); }); }
-const lines = () => { M.lines = M.strokes.map(s => { const r = ribbon(s.pts, .009, flat((s.foot === 'L') !== S.cw ? LEFT : RIGHT), .004); r.pts = s.pts; return r; }); };
+const lines = () => { M.lines = M.program ? [] : M.strokes.map(s => { const r = ribbon(s.pts, .009, flat((s.foot === 'L') !== S.cw ? LEFT : RIGHT), .004); r.pts = s.pts; return r; }); };
 function rebuild() {
-  clearMarks(); lines();
+  clearMarks(); lines(); arc = wedge = null; world.scale.z = S.cw ? -1 : 1; if (M.program) return trails();
   const ap = []; for (let i = 0; i <= 40; i++) { const s = M.state(M.T * i / 40); ap.push(V(s.x, s.pose.pel[1], s.z)); }
   arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ap), 60, .005, 8), flat('#5fa8e6')); arc.material.opacity = .55; marks.add(arc);
   const e = M.land, v = [e.x, .006, e.z], ix = []; for (let i = 0; i <= 32; i++) { const a = e.a + M.short * Math.PI * 2 * i / 32; v.push(e.x + .55 * Math.sin(a), .006, e.z + .55 * Math.cos(a)); if (i) ix.push(0, i, i + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); wedge = new THREE.Mesh(g, flat('#e0245e')); wedge.material.opacity = .5; marks.add(wedge);
-  world.scale.z = S.cw ? -1 : 1;
+}
+// In a program the blades leave a short line behind them that fades, not the whole run
+const TRAIL = { secs: 5, n: 150 }; let trail = null;
+function trails() {
+  trail = [LEFT, RIGHT].map((c, i) => { const g = new THREE.BufferGeometry(), n = TRAIL.n + 1, ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 8), 4)); for (let k = 1; k < n; k++) { const a = 2 * k; ix.push(a - 2, a - 1, a, a - 1, a + 1, a); } g.setIndex(ix);
+    const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false })); o.frustumCulled = false; marks.add(o); return { o, c: new THREE.Color(c), foot: i ? 'R' : 'L', seen: new Map() }; });
+}
+function drawTrail() {
+  const step = TRAIL.secs / TRAIL.n, last = Math.floor(t / step); for (const { o, c, foot, seen } of trail) { if (seen.size > 1200) seen.clear(); const P = o.geometry.attributes.position, near = M.path(t), rest = [near.x, near.z], C = o.geometry.attributes.color, at = q => { if (q < 0) return null; if (!seen.has(q)) seen.set(q, M.touch(q * step, foot)); return seen.get(q); };
+    for (let k = 0; k <= TRAIL.n; k++) if (at(last - TRAIL.n + k)) { [rest[0], rest[1]] = at(last - TRAIL.n + k); break; }
+    for (let k = 0; k <= TRAIL.n; k++) { const q = last - TRAIL.n + k, p = k === TRAIL.n ? M.touch(t, foot) : at(q), a = at(q - 1), b = k < TRAIL.n ? at(q + 1) : p, u = k / TRAIL.n, A = a || p, B = b || p, on = p && (a || b); let nx = 0, nz = 0; if (on) { nx = B[1] - A[1]; nz = A[0] - B[0]; const l = Math.hypot(nx, nz) || 1; nx *= .013 / l; nz *= .013 / l; } if (p) { rest[0] = p[0]; rest[1] = p[1]; } const [x, z] = rest; P.setXYZ(k * 2, x + nx, .004, z + nz); P.setXYZ(k * 2 + 1, x - nx, .004, z - nz); for (const j of [0, 1]) C.setXYZW(k * 2 + j, c.r, c.g, c.b, on ? .9 * Math.min(1, u * 2.2) : 0); }
+    P.needsUpdate = C.needsUpdate = true; }
 }
 const mat3 = q => new THREE.Matrix4().makeBasis(V(...q[0]), V(...q[1]), V(...q[2])), HAND = {};
 for (const k of ['L', 'R']) { const f = V(...J['hand' + k]).sub(V(...J['fore' + k])).normalize(); const x = V(0, 0, 1).addScaledVector(f, -f.z).normalize(); HAND[k] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, f, x.clone().cross(f))).invert(); }
@@ -320,7 +335,11 @@ function solids(at) {
 }
 /** Her face through the jump: she blinks, narrows her eyes at the take-off, and smiles once it is landed. */
 function face(p) {
+  if (M.program) { const beat = t % 3.7, near = Math.min(...M.takeoffs.map(a => t < a ? a - t : 9)), since = Math.min(...M.landings.map(a => t > a ? t - a : 9)), air = near > 8.9 ? 0 : 1 - sm(near, .12, .5), set = { blink: sm(beat, 3.4, 3.47) * (1 - sm(beat, 3.5, 3.64)), smile: Math.max(.25, .75 * sm(since, .5, 1.1) * (1 - sm(since, 3, 4.5)), .8 * sm(t, M.END - 3, M.END - 1.5)) * (1 - air), effort: Math.max(air, 1 - sm(since, .1, .5)) }; mood(set); return; }
   const T = M.T, blink = b => sm(t, b, b + .07) * (1 - sm(t, b + .10, b + .24)), set = { blink: Math.max(blink(M.START + .75), blink(-.95), blink(T + .22), blink(T + 1.75)), smile: Math.max(.22 * (1 - sm(t, -.8, -.3)), .8 * sm(t, T + .55, T + 1.25)), effort: sm(t, -.45, -.12) * (1 - sm(t, T + .15, T + .6)) };
+  mood(set);
+}
+function mood(set) {
   for (const m of moods) SHAPES.forEach((k, i) => { m.morphTargetInfluences[i] = set[k] * (1 - (k === 'blink' ? .18 * set.effort : 0)); });
   // Her eyes lead the way her head is turning, and stay on the horizon when she looks down.
   const yaw = at => { const z = M.state(Math.min(M.END, at)).pose.spine[4].q[2]; return Math.atan2(z[0], z[2]); }, d = yaw(t + .13) - yaw(t), turn = Math.atan2(Math.sin(d), Math.cos(d)), h = B.head.quaternion, look = V(0, 0, 1).applyQuaternion(h).y, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.max(-.22, Math.min(.16, look * .6)), Math.max(-.32, Math.min(.32, turn * .55)), 0, 'YXZ'));
@@ -344,13 +363,17 @@ const hairNow = new Float32Array(TAIL.K * TAIL.N * 3);
 function poseBody(s, p) {
   bonesTo(s, p); face(p); body.updateMatrixWorld(true);
   if (M.cloth) { const k = Math.max(0, (t - M.START) * KEEP), i = Math.min(M.cloth.frames - 1, Math.floor(k)), j = Math.min(M.cloth.frames - 1, i + 1), n = hairNow.length, T = M.cloth.tail; drape(restFrame('pelvis', [0, 1.0, -.01]), k); for (let q = 0; q < n; q++) hairNow[q] = T[i * n + q] * (1 - k + i) + T[j * n + q] * (k - i); comb(hairNow); }
+  if (M.program) { const c = clothAt(t); if (c) { drape(restFrame('pelvis', [0, 1.0, -.01]), 0, c.skirt, 1); hairNow.set(c.tail); comb(hairNow); } drawTrail(); }
   for (const r of M.lines) { let c = 0; while (c < r.pts.length && r.pts[c].t <= t) c++; r.geometry.setDrawRange(0, Math.max(0, c - 1) * 6); }
   if (arc) arc.geometry.setDrawRange(0, Math.max(0, Math.floor(Math.min(1, t / M.T) * 60)) * 48);
 }
+// The camera follows the way an operator does: a little behind, never in jerks. After a jump in time it starts afresh.
+const eye = { x: 0, z: 0, t: -9 };
+function follow(s) { const x = s.x, z = S.cw ? -s.z : s.z, d = t - eye.t; if (d < -.01 || d > .6) { eye.x = x; eye.z = z; } else { const k = 1 - Math.exp(-d / .28); eye.x += (x - eye.x) * k; eye.z += (z - eye.z) * k; } eye.t = t; }
 function place() {
-  const s = M.state(t); poseBody(s, s.pose); wedge.visible = t >= M.T && M.short > 0;
-  const z = S.cw ? -s.z : s.z, d = cam.d * (camera.aspect < 1 ? 1.15 : 1), ty = cam.y + s.rise * (cam.y < .5 ? 1 : .35), tgt = V(s.x, ty, z);
-  camera.position.set(tgt.x + d * Math.sin(cam.az) * Math.cos(cam.el), Math.max(.06, tgt.y + d * Math.sin(cam.el)), tgt.z + d * Math.cos(cam.az) * Math.cos(cam.el)); camera.lookAt(tgt);
+  const s = M.state(t); poseBody(s, s.pose); if (wedge) wedge.visible = t >= M.T && M.short > 0; if (M.program) follow(s);
+  const z = S.cw ? -s.z : s.z, d = cam.d * (camera.aspect < 1 ? 1.15 : 1), ty = cam.y + s.rise * (cam.y < .5 ? 1 : .35), tgt = M.program ? V(eye.x, ty, eye.z) : V(s.x, ty, z);
+  camera.position.set(tgt.x + d * Math.sin(cam.az) * Math.cos(cam.el), Math.max(.06, tgt.y + d * Math.sin(cam.el)), tgt.z + d * Math.cos(cam.az) * Math.cos(cam.el)); camera.lookAt(tgt); if (rink) for (const [o, x, z] of rails) o.visible = camera.position.x * x + camera.position.z * z < (x * x + z * z) * .97;
   aim.copy(tgt); sun.position.set(s.x - 1.5, 9, z + 2.6); sun2.position.set(s.x + 4.6, 7, z + 1.5); rim.position.set(s.x + 1, 5, z - 6); for (const l of [sun, sun2, rim]) l.target.position.set(s.x, .7, z);
 }
 const redraw = () => { dirty = true; if (!raf && alive && seen && M) raf = requestAnimationFrame(paint); };
@@ -371,7 +394,31 @@ host.prepend(canvas); ro.observe(host); io.observe(host); size();
 // Compiled in the background, while the cloth is worked out, so the page does not freeze
 const compiled = gl.compileAsync(scene, camera);
 
-const built = new Map(), breath = () => new Promise(ok => setTimeout(ok)), using = (m, f) => { const keep = M; M = m; try { return f(); } finally { M = keep; } }; let want = 0;
+// Skirt and hair for a program are worked out a few seconds at a time, just ahead of the picture. Pieces overlap, and
+// one melts into the next.
+const PIECE = 4, OVER = .5, pieces = new Map(), mixS = new Float32Array(NA * (NS + 1) * 3), mixT = new Float32Array(TAIL.K * TAIL.N * 3); let sewing = false, lastCloth = null, waiting = false;
+const pieceAt = (i, go) => { if (!pieces.has(i) && go) { pieces.set(i, { i, a: Math.max(0, i * PIECE - OVER), b: Math.min(M.END, (i + 1) * PIECE + .05), poses: [] }); if (pieces.size > 6) { const far = [...pieces.keys()].sort((a, b) => Math.abs(b - i) - Math.abs(a - i))[0]; pieces.delete(far); } } return pieces.get(i); };
+// The heavy part runs beside the page. Where that is not possible it runs here, in short stretches.
+let helper = null, fine = 3; try { helper = new Worker(new URL('./cloth.worker.js', import.meta.url), { type: 'module' }); helper.onerror = () => { helper = null; for (const q of pieces.values()) q.sent = null; if (alive) sewAhead(); }; helper.onmessage = ({ data: d }) => { const q = pieces.get(d.id.i); if (!q || q.sent !== d.id.n) return; const n = Math.ceil((q.b - q.a) * KEEP) + 2; q.cloth ||= { skirt: new Float32Array(n * mixS.length), tail: new Float32Array(n * mixT.length), frames: 0 }; q.cloth.skirt.set(d.skirt, d.from * mixS.length); q.cloth.tail.set(d.tail, d.from * mixT.length); q.cloth.frames = d.frames; if (d.done) { q.done = true; q.poses = []; if (performance.now() - q.at0 > (q.b - q.a) * 800) fine = 2; sewAhead(); } if (waiting) redraw(); }; } catch { /* no workers here */ }
+let sentNo = 0;
+function clothFrame(q, at, S1, T1) { const k = Math.max(0, (at - q.a) * KEEP); if (!q.cloth || q.cloth.frames - 1 < k) return false; const i = Math.floor(k), j = Math.min(q.cloth.frames - 1, i + 1), u = k - i; for (const [A, O] of [[q.cloth.skirt, S1], [q.cloth.tail, T1]]) { const n = O.length; for (let c = 0; c < n; c++) O[c] = A[i * n + c] * (1 - u) + A[j * n + c] * u; } return true; }
+const nextS = new Float32Array(mixS.length), nextT = new Float32Array(mixT.length);
+function clothAt(at) {
+  const i = Math.floor(at / PIECE), into = at - i * PIECE, here = pieceAt(i, false), ok = here && clothFrame(here, at, mixS, mixT);
+  if (into > PIECE - OVER) { const n = pieces.get(i + 1); if (n && clothFrame(n, at, nextS, nextT)) { const u = ok ? sm(into, PIECE - OVER * .7, PIECE) : 1; for (let c = 0; c < mixS.length; c++) mixS[c] += (nextS[c] - mixS[c]) * u; for (let c = 0; c < mixT.length; c++) mixT[c] += (nextT[c] - mixT[c]) * u; lastCloth = { skirt: mixS, tail: mixT }; return lastCloth; } }
+  waiting = !ok; if (ok) lastCloth = { skirt: mixS, tail: mixT }; return lastCloth;      // not ready yet: she keeps the last shape for a moment
+}
+/** Works on the piece she is in first, then the next, in short stretches. */
+async function sewAhead() {
+  if (sewing) return; sewing = true;
+  try { while (alive && M?.program) { const i = Math.floor(t / PIECE), q = [i, i + 1, i + 2].filter(k => k * PIECE < M.END).map(k => pieceAt(k, true)).find(p => !p.done); if (!q || q.sent) break; const stop = performance.now() + 9, n = Math.ceil((q.b - q.a) * TICK - 1e-6) + 1;
+    if (q.poses.length < n) do q.poses.push(solids(Math.min(q.b, q.a + q.poses.length / TICK))); while (q.poses.length < n && performance.now() < stop);
+    else { const { poses, a, b } = q, o = { tie: TIE.toArray(), way: WAY.toArray(), sub: fine }; if (helper) { q.sent = ++sentNo; q.at0 = performance.now(); q.cloth = null; helper.postMessage({ id: { i: q.i, n: q.sent }, poses, START: a, END: b, table: girths, rows: GD, ...o }); break; }
+      q.job ||= bake(at => poses[Math.min(poses.length - 1, Math.max(0, Math.round((at - a) * TICK)))], a, b, { girth, ...o }); do { const r = q.job.next(); if (r.value.frames) q.cloth = r.value; if (r.done) { q.done = true; q.job = null; q.poses = []; break; } } while (performance.now() < stop); if (waiting) redraw(); }
+    await breath(); } } finally { sewing = false; }
+}
+
+const built = new Map(), breath = () => new Promise(ok => setTimeout(ok)), using = (m, f) => { const keep = M; M = m; try { return f(); } finally { M = keep; } }; let want = 0; const STOP = {}, clips = new Map();
 function sew(m) { using(m, () => { const stop = performance.now() + 10; do { const r = m.job.next(); if (r.value.frames) m.cloth = r.value; if (r.done) { m.job = null; return; } } while (performance.now() < stop); }); }
 return {
   /** Show a jump. Resolves with its timing, or null when a newer call took over. */
@@ -389,8 +436,14 @@ return {
     await compiled; if (n !== want || !alive) return null;
     M = next; S = { cw: o.cw }; t = Math.min(M.END, Math.max(M.START, t)); rebuild(); redraw(); return { start: M.START, end: M.END, air: M.T, pre: M.PRE };
   },
+  /** Show a whole program: elements with a time and a place, and the skating in between. */
+  async setProgram(o) {
+    const n = ++want, m = await buildProgram({ ...o, high: HIGH, cache: clips, clip: id => once(`clip-${id}.json`), items: o.items.map(i => ({ ...i, z: o.cw ? -i.z : i.z })) }, async () => { await breath(); if (n !== want || !alive) throw STOP; }).catch(e => { if (e === STOP) return null; throw e; });
+    if (!m || n !== want || !alive) return null; await compiled; if (n !== want || !alive) return null;
+    M = m; S = { cw: o.cw }; pieces.clear(); lastCloth = null; eye.t = -9; t = Math.min(M.END, Math.max(0, t)); rebuild(); sewAhead(); while (!pieces.get(Math.floor(t / PIECE))?.cloth) { await breath(); if (n !== want || !alive) return null; } redraw(); return { end: M.END, late: M.late, placed: M.placed, where: at => { const p = m.path(Math.max(0, Math.min(m.END, at))); return { x: p.x, z: o.cw ? -p.z : p.z, speed: p.v }; } };
+  },
   /** Go to a moment, in seconds from take-off. Returns the turns made so far. */
-  show(at) { t = Math.min(M.END, Math.max(M.START, at)); redraw(); return M.state(t).done; },
-  destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); canvas.remove(); scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); scene.environment?.dispose(); gl.dispose(); gl.forceContextLoss(); }
+  show(at) { t = Math.min(M.END, Math.max(M.START, at)); redraw(); if (M.program) { sewAhead(); return 0; } return M.state(t).done; },
+  destroy() { alive = false; helper?.terminate(); cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); canvas.remove(); scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); scene.environment?.dispose(); gl.dispose(); gl.forceContextLoss(); }
 };
 }

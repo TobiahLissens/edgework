@@ -10,4 +10,5 @@ export const KEEP: number;
 export const SKIRT: { NA: number; NS: number; L: number; flare: number };
 export const TAIL: { K: number; N: number; L: number };
 export function outside(f: Frame, p: ArrayLike<number>, i: number, out: number[] | Float32Array, k: number): void;
-export function bake(pose: (t: number) => Solids, START: number, END: number, o: { girth: (angle: number, depth: number) => number; tie: Vec; way: Vec }): Generator<Baked, Baked>;
+export function bake(pose: (t: number) => Solids, START: number, END: number, o: { girth: (angle: number, depth: number) => number; tie: Vec; way: Vec; /** Small steps per pose; fewer is quicker and a little rougher. */ sub?: number }): Generator<Baked, Baked>;
+export function girthOf(table: Float32Array, rows: number): (angle: number, depth: number) => number;

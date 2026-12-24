@@ -6,7 +6,7 @@
 /** Poses per second, small steps per pose, and pictures kept per second. */
 export const TICK = 120, SUB = 3, KEEP = 60;
 /** How much of the air right around her moves along with her. */
-const LEE = .72, G = -9.81, H = 1 / (TICK * SUB), SETTLE = .5, FAST = 14;
+const LEE = .72, G = -9.81, SETTLE = .5, FAST = 14;
 
 /** Skirt mesh: columns around, rows down, length. */
 export const SKIRT = { NA: 80, NS: 10, L: .28, flare: .80 };
@@ -35,7 +35,8 @@ export const outside = (f, p, i, out, k) => { for (let c = 0; c < 3; c++) out[k 
  * `pose(t)` gives, in world space: waist (Float32Array, NA points), hips and head (frames), legs, trunk and skull (capsules),
  * girth(angle, height below the waistband) in the hip frame.
  */
-export function* bake(pose, START, END, { girth, tie, way }) {
+export function* bake(pose, START, END, { girth, tie, way, sub = SUB }) {
+  const H = 1 / (TICK * sub);
   const { NA, NS, L, flare } = SKIRT, { K, N } = TAIL, n = NA * (NS + 1), m = K * N, step = L / NS, seg = TAIL.L / (N - 1);
   const frames = Math.ceil((END - START) * KEEP) + 2, skirt = new Float32Array(frames * n * 3), tail = new Float32Array(frames * m * 3);
   const p = new Float32Array(n * 3), v = new Float32Array(n * 3), old = new Float32Array(n * 3), w = new Float32Array(n).fill(1), nor = new Float32Array(n * 3), around = [], q = new Float32Array(3);
@@ -63,8 +64,8 @@ export function* bake(pose, START, END, { girth, tie, way }) {
     B = at(k);
     // Which way the cloth faces, for the air pushing against it
     for (let s = 1; s <= NS; s++) for (let a = 0; a < NA; a++) { const i = (s * NA + a) * 3, l = (s * NA + (a + NA - 1) % NA) * 3, r = (s * NA + (a + 1) % NA) * 3, t = i - NA * 3, d = s < NS ? i + NA * 3 : i, ax = p[r] - p[l], ay = p[r + 1] - p[l + 1], az = p[r + 2] - p[l + 2], bx = p[d] - p[t], by = p[d + 1] - p[t + 1], bz = p[d + 2] - p[t + 2]; const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, e = Math.hypot(x, y, z) || 1; nor[i] = x / e; nor[i + 1] = y / e; nor[i + 2] = z / e; }
-    for (let u = 1; u <= SUB; u++) {
-      const f = u / SUB, legs = B.legs.map((c, i) => mix(A.legs[i], c, f)), trunk = B.trunk.map((c, i) => mix(A.trunk[i], c, f)), skull = B.skull.map((c, i) => mix(A.skull[i], c, f)); for (let i = 0; i < waist.length; i++) waist[i] = A.waist[i] + (B.waist[i] - A.waist[i]) * f;
+    for (let u = 1; u <= sub; u++) {
+      const f = u / sub, legs = B.legs.map((c, i) => mix(A.legs[i], c, f)), trunk = B.trunk.map((c, i) => mix(A.trunk[i], c, f)), skull = B.skull.map((c, i) => mix(A.skull[i], c, f)); for (let i = 0; i < waist.length; i++) waist[i] = A.waist[i] + (B.waist[i] - A.waist[i]) * f;
       const bx = (B.hips.o[0] - A.hips.o[0]) * TICK * LEE, by = (B.hips.o[1] - A.hips.o[1]) * TICK * LEE, bz = (B.hips.o[2] - A.hips.o[2]) * TICK * LEE;
       // Skirt: weight, then the air. Flat against the wind it is braked hard, edge on hardly at all.
       for (let i = NA; i < n; i++) { const j = i * 3; v[j] -= bx; v[j + 1] -= by; v[j + 2] -= bz; const vn = v[j] * nor[j] + v[j + 1] * nor[j + 1] + v[j + 2] * nor[j + 2], brake = vn * (1 - 1 / (1 + 3.2 * Math.abs(vn) * H)), thin = 1 - .9 * H; v[j] = (v[j] - brake * nor[j]) * thin; v[j + 1] = (v[j + 1] - brake * nor[j + 1]) * thin + G * H; v[j + 2] = (v[j + 2] - brake * nor[j + 2]) * thin; v[j] += bx; v[j + 1] += by; v[j + 2] += bz; const sp = Math.hypot(v[j], v[j + 1], v[j + 2]); if (sp > FAST) for (let c = 0; c < 3; c++) v[j + c] *= FAST / sp; for (let c = 0; c < 3; c++) { old[j + c] = p[j + c]; p[j + c] += v[j + c] * H; } }
@@ -95,3 +96,6 @@ export function* bake(pose, START, END, { girth, tie, way }) {
   }
   out.frames = kept + 1; out.resets = worst; return out;
 }
+
+/** How far the hips stick out in a direction, from the table the body was measured into (48 directions, every 2 cm down). */
+export const girthOf = (table, rows) => (a, d) => { const k = d / .02; if (k < -.5 || k > rows - 1) return 0; const x = (a / (2 * Math.PI) + 1) % 1 * 48, i = Math.floor(x), u = x - i, r = Math.max(0, Math.round(k)) * 48; return table[r + i % 48] * (1 - u) + table[r + (i + 1) % 48] * u; };

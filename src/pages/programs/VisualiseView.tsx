@@ -3,8 +3,10 @@ import { useT } from '../../i18n';
 import { useSettings } from '../../lib/settings';
 import { jumpInfo, spinInfo, clock } from '../../lib/program';
 import { jumpTimeline, spinTimeline, type FigureJump, type Timeline } from '../../lib/figure';
-import { durationOf, kindOf, positions, startTimes, type PlanItem, type Program } from '../../lib/planner';
+import { durationOf, kindOf, positions, RINK_H, RINK_W, startTimes, type PlanItem, type Program } from '../../lib/planner';
+import { Program3D } from '../../components/Program3D';
 import { SideFigure } from '../../components/SideFigure';
+import type { Program3DTiming } from '../../skater3d/skater3d';
 import { RinkSurface, S, colourOf, pointOn, smoothPath } from './shared';
 import { useScores } from './ListView';
 import { Transport } from './MusicView';
@@ -35,6 +37,10 @@ export function VisualiseView({ p }: { p: Program }) {
   const { settings } = useSettings();
   const player = usePlayer(p);
   const [anim, setAnim] = useState(true);
+  const [mode, setMode] = useState<'3d' | 'map'>('3d');
+  const [skated, setSkated] = useState<Program3DTiming | null>(null);
+  const [no3d, setNo3d] = useState(false);
+  const in3d = mode === '3d' && !no3d && p.items.length > 0;
   const { tot, byRow } = useScores(p);
   const show = p.segment === 'show';
 
@@ -80,41 +86,67 @@ export function VisualiseView({ p }: { p: Program }) {
   const shownEl = now ?? next;
   const figure = shownEl && anim ? animationFor(shownEl.it) : null;
   const len = player.length;
+  // On the map she is where the 3D skater is, once that is worked out.
+  const real = in3d ? skated?.where(T) : undefined;
+  const dot = real ? { x: (real.x + RINK_W / 2) * S, y: (real.z + RINK_H / 2) * S } : skater;
+  const late = in3d ? (skated?.late ?? []).map((l) => seq.find((s) => s.it.id === l.id)?.it.code).filter(Boolean) : [];
+  const map = (
+    <RinkSurface label={t('pl.visLabel', { at: clock(T) })}>
+      {!real && <path d={smoothPath(pts)} fill="none" stroke="var(--line2)" strokeWidth={2.5} strokeDasharray="7 6" />}
+      {seq.map((s, k) => (
+        <g key={s.it.id} transform={`translate(${s.pos.x},${s.pos.y})`} opacity={s.t0 <= T && k !== nowK ? 0.45 : 1}>
+          <circle r={k === nowK ? 15 : 11} fill={colourOf(s.it)} stroke="var(--surface)" strokeWidth={3} />
+          <text textAnchor="middle" dy={4} fontSize={11} fontWeight={800} fill="var(--on-accent)">{s.i + 1}</text>
+        </g>
+      ))}
+      <circle cx={dot.x} cy={dot.y} r={9} fill="var(--rose)" stroke="var(--surface)" strokeWidth={3} className={real ? undefined : 'skater'} />
+    </RinkSurface>
+  );
 
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div className="cols">
         <div className="col-main" style={{ flexBasis: 620 }}>
-          <div className="panel" style={{ padding: 16 }}>
-            <RinkSurface label={t('pl.visLabel', { at: clock(T) })}>
-              <path d={smoothPath(pts)} fill="none" stroke="var(--line2)" strokeWidth={2.5} strokeDasharray="7 6" />
-              {seq.map((s, k) => (
-                <g key={s.it.id} transform={`translate(${s.pos.x},${s.pos.y})`} opacity={s.t0 <= T && k !== nowK ? 0.45 : 1}>
-                  <circle r={k === nowK ? 15 : 11} fill={colourOf(s.it)} stroke="var(--surface)" strokeWidth={3} />
-                  <text textAnchor="middle" dy={4} fontSize={11} fontWeight={800} fill="var(--on-accent)">{s.i + 1}</text>
-                </g>
-              ))}
-              <circle cx={skater.x} cy={skater.y} r={9} fill="var(--rose)" stroke="var(--surface)" strokeWidth={3} className="skater" />
-            </RinkSurface>
-          </div>
+          {!no3d && p.items.length > 0 && (
+            <div className="seg" role="group" aria-label={t('pl.3d.view')} style={{ alignSelf: 'start', minWidth: 0 }}>
+              <button type="button" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>{t('pl.3d.skater')}</button>
+              <button type="button" aria-pressed={mode === 'map'} onClick={() => setMode('map')}>{t('pl.3d.map')}</button>
+            </div>
+          )}
+          {in3d
+            ? <Program3D p={p} time={T} cw={settings.rotation === 'cw'} label={t('pl.3d.label')} onReady={setSkated} onFail={() => setNo3d(true)} />
+            : <div className="panel" style={{ padding: 16 }}>{map}</div>}
           <Transport player={player}>
             <div className="seg" role="group" aria-label={t('pl.speed')} style={{ minWidth: 0 }}>
               {[0.5, 1, 2].map((r) => <button key={r} type="button" aria-pressed={player.rate === r} onClick={() => player.setRate(r)}>{r}×</button>)}
             </div>
-            <label className="row small" style={{ gap: 6 }}>
-              <input type="checkbox" checked={anim} onChange={(e) => setAnim(e.target.checked)} />
-              {t('pl.animations')}
-            </label>
+            {!in3d && (
+              <label className="row small" style={{ gap: 6 }}>
+                <input type="checkbox" checked={anim} onChange={(e) => setAnim(e.target.checked)} />
+                {t('pl.animations')}
+              </label>
+            )}
           </Transport>
           {!player.hasAudio && <p className="small muted">{p.music ? t('pl.music.missingHint') : t('pl.visNoMusic')}</p>}
+          {in3d && (
+            <>
+              {late.length > 0 && <p className="small"><b>{t('pl.3d.late', { list: late.join(', ') })}</b></p>}
+              <p className="small muted">
+                {t('pl.3d.about')} {t('j3d.credit')}{' '}
+                <a href="https://github.com/ryota-takedalab/FS-Jump3D" target="_blank" rel="noreferrer">FS-Jump3D</a> (Tanaka, Suzuki, Fujii 2024),{' '}
+                <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>{t('j3d.adapted')}
+              </p>
+            </>
+          )}
         </div>
         <aside className="col-side" style={{ flexBasis: 320 }}>
+          {in3d && <div className="panel" style={{ padding: 12 }}>{map}</div>}
           <div className="panel now-card">
             <span className="seg-label">{now ? t('pl.now') : t('pl.between')}</span>
             {shownEl ? (
               <>
                 <h2 className="h2"><span className="kind-dot" style={{ background: colourOf(shownEl.it) }} aria-hidden="true" />{shownEl.it.code}</h2>
-                {figure && (
+                {figure && !in3d && (
                   <div className="now-fig">
                   <SideFigure timeline={figure.timeline} cw={settings.rotation === 'cw'} resetKey={shownEl.it.id + figure.key} label={t('pl.animLabel', { code: shownEl.it.code })} />
                   </div>
