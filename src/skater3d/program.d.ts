@@ -10,6 +10,6 @@ export interface Skated {
   path(t: number): { x: number; z: number; h: number; v: number; lean: number };
   touch(t: number, foot: 'L' | 'R'): [number, number] | null;
 }
-export function reads(code: string, free?: boolean): { kind: 'jump' | 'spin' | 'steps' | 'spiral' | 'eagle' | 'bauer' | 'glide'; jumps?: unknown[]; spin?: string };
+export function reads(code: string, free?: boolean): { kind: 'jump' | 'spin' | 'steps' | 'spiral' | 'eagle' | 'bauer' | 'glide'; jumps?: unknown[]; spin?: string; level?: number };
 export function buildProgram(o: { items: SkatedItem[]; length: number; high: number[]; clip: (id: string) => Promise<unknown>; bpm?: number; beat0?: number; cw?: boolean; cache?: Map<string, unknown> }, rest?: () => Promise<void>): Promise<Skated>;
 export type { Vec };

@@ -1,7 +1,9 @@
-// Spins. No recordings exist for these. The held positions are matched to angles measured in competition photos; the way in and out follows a recorded skater, and the rest is set by hand.
+// Spins. The held positions, the change of foot, the moves from one position to the next and the speeds are measured from broadcasts of
+// the 2026 Grand Prix (spinposes.js). The way in and out follows a recorded skater, and the flying entry and the rise are set by hand.
 // The body is always balanced over the blade, and the speed follows from how far its weight is from the axis.
 // Body frame: x to the skater's left, y up, z the way she faces. Turns counter-clockwise on the left foot.
 import { build as buildJump, kit, D } from './movement.js';
+import { SEEN, BETWEEN } from './spinposes.js';
 
 const { reach, blend, MIX, SPINE, BLADE, add, sub, mul, dot, cross, unit, len, on, off, clamp, smooth } = kit, TAU = Math.PI * 2, R = Math.PI / 180;
 const turnY = (v, a) => { const s = Math.sin(a), c = Math.cos(a); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
@@ -32,7 +34,7 @@ for (const k of ['S', 'C', 'L', 'B']) K[k + 0] = { ...K[k], ...K[k + 0] };
 // One way to write down any pose, set by hand or taken from a recording: frames for pelvis, ribs and head, directions for the limbs.
 const FLAT = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], BALL = [0, -.132, .045], loc = (f, v) => f.map(c => dot(c, v)), rel = (f, g) => g.map(c => loc(f, c));
 const aim = (x, y, u) => { const p = unit(x), q = unit(y), g = Math.acos(clamp(dot(p, q), -1, 1)); return g < .02 || g > 3.1 ? unit(add(mul(p, 1 - u), q, u)) : unit(add(mul(p, Math.sin((1 - u) * g)), q, Math.sin(u * g))); };
-const pose = P => { const low = frame(P.pel), rib = frame(P.rib), o = { low, rib, head: frame(P.head), h: P.h, grab: P.grab || 0, leg: {}, boot: {}, arm: {}, palm: {}, free: 1 };
+const NONE = [0, 0], pose = P => { const low = frame(P.pel), rib = frame(P.rib), o = { low, rib, head: frame(P.head), h: P.h, grab: P.grab ? [1, 1] : NONE, grabL: NONE, leg: {}, boot: {}, arm: {}, palm: {}, free: 1 };
   for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1, [a, b, pf, to] = P['leg' + s], S2 = unit(b); o.leg[s] = [unit(a), S2]; o.arm[s] = P['arm' + s].map(unit);
     if (s === 'L') { const zz = turnY([0, 0, 1], to * R); o.boot.L = [cross([0, 1, 0], zz), [0, 1, 0], zz]; } else { let f = unit(off(low[2], S2)); const c = cross(S2, f), q = -m * to * R; f = add(mul(f, Math.cos(q)), c, Math.sin(q)); const p = pf * R, z = add(mul(f, Math.cos(p)), S2, Math.sin(p)), y = add(mul(S2, -Math.cos(p)), f, Math.sin(p)); o.boot.R = [cross(y, z), y, z]; }
     const pz = o.arm[s][1], px = unit(off([0, .45, .8], pz)); o.palm[s] = [px, pz, cross(px, pz)]; }
@@ -40,16 +42,28 @@ const pose = P => { const low = frame(P.pel), rib = frame(P.rib), o = { low, rib
 const POSE = {}; for (const k in K) POSE[k] = pose(K[k]);
 /** The same position on the other foot. */
 const flip = v => [-v[0], v[1], v[2]], flipF = f => [mul(flip(f[0]), -1), flip(f[1]), flip(f[2])];
-const mirrored = P => { const o = { low: flipF(P.low), rib: flipF(P.rib), head: flipF(P.head), h: P.h, grab: 0, grabL: P.grab, leg: {}, boot: {}, arm: {}, palm: {}, free: 1 }; for (const [a, b] of [['L', 'R'], ['R', 'L']]) { o.leg[a] = P.leg[b].map(flip); o.boot[a] = flipF(P.boot[b]); o.arm[a] = P.arm[b].map(flip); const px = flip(P.palm[b][0]), pz = flip(P.palm[b][1]); o.palm[a] = [px, pz, cross(px, pz)]; } return o; };
-for (const k in K) POSE[k + '~'] = mirrored(POSE[k]);
+const mirrored = P => { const o = { low: flipF(P.low), rib: flipF(P.rib), head: flipF(P.head), h: P.h, grab: [P.grabL[1], P.grabL[0]], grabL: [P.grab[1], P.grab[0]], leg: {}, boot: {}, arm: {}, palm: {}, free: 1, rate: P.rate }; for (const [a, b] of [['L', 'R'], ['R', 'L']]) { o.leg[a] = P.leg[b].map(flip); o.boot[a] = flipF(P.boot[b]); o.arm[a] = P.arm[b].map(flip); const px = flip(P.palm[b][0]), pz = flip(P.palm[b][1]); o.palm[a] = [px, pz, cross(px, pz)]; } return o; };
+// What was measured, as numbers: x and y of the pelvis, ribs and head frames, hip height, thigh and shin, each boot, upper and
+// lower arm, how firmly each hand holds the free blade, and turns a second. Always written as if she stands on the left foot.
+const unpack = n => { let i = 0; const v = () => unit([n[i++], n[i++], n[i++]]), two = () => { const x = v(), y = unit(off(v(), x)); return [x, y, cross(x, y)]; }, o = { low: two(), rib: two(), head: two(), h: n[i++], grabL: NONE, leg: {}, boot: {}, arm: {}, palm: {}, free: 1 };
+  for (const s of 'LR') o.leg[s] = [v(), v()]; for (const s of 'LR') o.boot[s] = two(); for (const s of 'LR') { o.arm[s] = [v(), v()]; const pz = o.arm[s][1], px = unit(off([0, .45, .8], pz)); o.palm[s] = [px, pz, cross(px, pz)]; }
+  o.grab = [n[i++], n[i++]]; o.rate = n[i]; return o; };
+for (const k in SEEN) POSE[k] = unpack(SEEN[k]);
+const WAY = {}; for (const k in BETWEEN) { const [a, b] = k.split('>'), l = BETWEEN[k].poses.map(unpack); WAY[k] = { seconds: BETWEEN[k].seconds, poses: l }; WAY[a + '~>' + b + '~'] = { seconds: BETWEEN[k].seconds, poses: l.map(P => mirrored(P)) }; }
+for (const k of Object.keys(POSE)) POSE[k + '~'] = mirrored(POSE[k]);
 // Legs lead, the trunk follows, arms and head come last: nobody moves every limb at once.
 const ease = u => { u = clamp(u, 0, 1); return u * u * u * (u * (6 * u - 15) + 10); };
-const mix = (a, b, v, lag = .16) => { const u = ease(v / (1 - lag)), w = ease((v - lag * .4) / (1 - lag)), z = ease((v - lag) / (1 - lag)), o = { low: blend(a.low, b.low, u), rib: blend(a.rib, b.rib, w), head: blend(a.head, b.head, z), h: a.h + (b.h - a.h) * u, grab: a.grab + (b.grab - a.grab) * z, grabL: (a.grabL || 0) * (1 - z) + (b.grabL || 0) * z, leg: {}, boot: {}, arm: {}, palm: {} };
+const grips = (a, b, u) => [0, 1].map(i => ((a || NONE)[i]) * (1 - u) + ((b || NONE)[i]) * u);
+const mix = (a, b, v, lag = .16) => { const u = ease(v / (1 - lag)), w = ease((v - lag * .4) / (1 - lag)), z = ease((v - lag) / (1 - lag)), o = { low: blend(a.low, b.low, u), rib: blend(a.rib, b.rib, w), head: blend(a.head, b.head, z), h: a.h + (b.h - a.h) * u, grab: grips(a.grab, b.grab, z), grabL: grips(a.grabL, b.grabL, z), leg: {}, boot: {}, arm: {}, palm: {} };
   for (const s of ['L', 'R']) { o.leg[s] = a.leg[s].map((d, i) => aim(d, b.leg[s][i], u)); o.boot[s] = blend(a.boot[s], b.boot[s], u); o.arm[s] = a.arm[s].map((d, i) => aim(d, b.arm[s][i], i ? z : (w + z) / 2)); o.palm[s] = blend(a.palm[s], b.palm[s], z); } return o; };
+
+// Along measured moments: a smooth line that passes close by each of them.
+const between = (a, b, u) => { const o = { low: blend(a.low, b.low, u), rib: blend(a.rib, b.rib, u), head: blend(a.head, b.head, u), h: a.h + (b.h - a.h) * u, grab: grips(a.grab, b.grab, u), grabL: grips(a.grabL, b.grabL, u), leg: {}, boot: {}, arm: {}, palm: {} }; for (const s of 'LR') { o.leg[s] = a.leg[s].map((d, i) => aim(d, b.leg[s][i], u)); o.boot[s] = blend(a.boot[s], b.boot[s], u); o.arm[s] = a.arm[s].map((d, i) => aim(d, b.arm[s][i], u)); o.palm[s] = blend(a.palm[s], b.palm[s], u); } return o; };
+const along = (l, u) => { const n = l.length - 1, x = clamp(u, 0, 1) * (n + 1) - .5, i = Math.floor(x + .5), v = x + .5 - i, g = q => l[clamp(q, 0, n)]; return between(between(g(i - 1), g(i), (1 + v) / 2), between(g(i), g(i + 1), v / 2), v); };
 
 // The way in and the way out are a real skater's: the step onto the left forward outside edge from a recorded Axel, and the glide after its landing.
 function reader(M) {
-  const cache = new Map(); return t => { const key = Math.round(t * 480); if (cache.has(key)) return cache.get(key); const s = M.state(key / 480), p = s.pose, d = sub(p.hi.L, p.hi.R), yaw = Math.atan2(-d[2], d[0]), q = v => turnY(v, -yaw), fr = f => f.map(q), hip = mul(add(p.hi.L, p.hi.R), .5), o = { yaw, low: fr(p.spine[0].q), rib: fr(p.spine[2].q), head: fr(p.spine[4].q), h: hip[1], grab: 0, leg: {}, boot: {}, arm: {}, palm: {}, ball: {}, off: {}, at: [s.x + hip[0], 0, s.z + hip[2]] };
+  const cache = new Map(); return t => { const key = Math.round(t * 480); if (cache.has(key)) return cache.get(key); const s = M.state(key / 480), p = s.pose, d = sub(p.hi.L, p.hi.R), yaw = Math.atan2(-d[2], d[0]), q = v => turnY(v, -yaw), fr = f => f.map(q), hip = mul(add(p.hi.L, p.hi.R), .5), o = { yaw, low: fr(p.spine[0].q), rib: fr(p.spine[2].q), head: fr(p.spine[4].q), h: hip[1], grab: NONE, grabL: NONE, leg: {}, boot: {}, arm: {}, palm: {}, ball: {}, off: {}, at: [s.x + hip[0], 0, s.z + hip[2]] };
     for (const k of 'LR') { o.leg[k] = [unit(q(sub(p.kn[k], p.hi[k]))), unit(q(sub(p.an[k], p.kn[k])))]; o.boot[k] = fr(p.boot[k]); o.arm[k] = [sub(p.el[k], p.sh[k]), sub(p.ha[k], p.el[k])].map(v => loc(o.rib, unit(q(v)))); o.palm[k] = rel(o.rib, fr(p.palm[k])); const b = add(p.an[k], on(p.boot[k], BALL)); o.ball[k] = [b[0] + s.x, 0, b[2] + s.z]; o.off[k] = q([hip[0] - b[0], 0, hip[2] - b[2]]); }
     cache.set(key, o); return o; }; }
 // Everything hung from the hips, which sit at the origin.
@@ -61,8 +75,7 @@ function hang(P) {
   return o;
 }
 function arms(o, P) {
-  const held = P.grabL > 0 ? 'L' : 'R', grip = P.grabL > 0 ? P.grabL : P.grab;
-  for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1, [a, b] = P.arm[s].map(v => on(o.top, v)); o.sh[s] = add(on(o.top, [m * D.shoulder, 0, 0]), o.neck); if (P.give) o.sh[s] = add(o.sh[s], on(o.top, P.give[s])); let goal = add(add(o.sh[s], a, D.upper), b, D.fore);
+  for (const s of ['L', 'R']) { const n = s === 'L' ? 0 : 1, gR = (P.grab || NONE)[n], gL = (P.grabL || NONE)[n], held = gL > gR ? 'L' : 'R', grip = Math.max(gL, gR), m = s === 'L' ? 1 : -1, [a, b] = P.arm[s].map(v => on(o.top, v)); o.sh[s] = add(on(o.top, [m * D.shoulder, 0, 0]), o.neck); if (P.give) o.sh[s] = add(o.sh[s], on(o.top, P.give[s])); let goal = add(add(o.sh[s], a, D.upper), b, D.fore);
     if (grip > 0) { const g = add(o.an[held], on(o.boot[held], [m * .035, -.1, s !== held ? .07 : .0])); goal = add(mul(goal, 1 - grip), g, grip); }
     const r = reach(o.sh[s], goal, D.upper, D.fore, add(add(off(a, unit(sub(goal, o.sh[s]))), o.top[2], -.03), on(o.top, [m * 1, .1, .15]), 3 * smooth(grip, 0, .25))); o.el[s] = r.joint; o.ha[s] = r.end; o.axis['arm' + s] = r.axis; const f = P.palm[s].map(c => on(o.top, c)), pz = unit(grip > 0 ? add(mul(f[1], 1 - grip), unit(sub(r.end, r.joint)), grip) : f[1]), px = unit(off(f[0], pz)); o.palm[s] = [px, pz, cross(px, pz)]; }
 }
@@ -78,26 +91,30 @@ function stand(P, s, tip) {
   return { hip, foot, f };
 }
 
-const SPINS = { U: { list: ['U'], rate: 4.3, via: ['swing', 'open'] }, L: { list: ['L'], rate: 2.5, via: ['swing', 'open'] }, B: { list: ['L', 'B'], rate: 2.4, via: ['swing', 'open'] }, S: { list: ['S'], rate: 2.7, via: ['swing'] }, C: { list: ['C'], rate: 1.9, via: [] }, Co: { list: ['C', 'S', 'U'], rate: 1.9, via: [] } };
+const SPINS = { U: { rate: 4.3, via: ['swing', 'open'] }, L: { rate: 2.5, via: ['swing', 'open'] }, S: { rate: 2.7, via: ['swing'] }, C: { rate: 1.9, via: [] }, Co: { rate: 1.9, via: [] } };
+/** The positions a spin goes through, on the first foot and after a change of foot. Higher levels ask for harder positions. */
+const plan = (kind, level, change) => { const hard = level > 2, [a, b] = { U: [['U'], ['U']], L: hard ? [['LO', 'L', 'B'], ['I']] : [['LO', 'L'], ['U']], S: hard ? [['SF', 'ST'], ['SS', 'ST']] : [['SF'], ['SF']], C: hard ? [['C', 'CD'], ['C', 'CD']] : [['C'], ['C']], Co: change ? hard ? [['C', 'SS'], ['ST', 'I']] : [['C', 'SF'], ['SF', 'U']] : hard ? [['C', 'ST', 'I'], []] : [['C', 'SF', 'U'], []] }[kind]; return change ? [a.length > 2 ? a.slice(0, 2) : a, b] : [a, []]; };
 let real; const E0 = -1.2;
 export function build(o) {
-  const { kind, turns, reached = true, clip, flying, change } = o, sp0 = SPINS[kind], sp = flying ? { ...sp0, via: ['swing'] } : sp0;
+  const { kind, level = 4, turns, clip, flying, change } = o, sp0 = SPINS[kind], sp = flying ? { ...sp0, via: ['swing'] } : sp0;
   // Flying spins land on the other foot and stay there; a change of foot splits the positions over both.
-  const plain = sp.list.map(k => reached || k === 'U' ? k : k + 0), list = change ? (plain.length > 1 ? (kind === 'Co' ? ['C', 'S', 'S~', 'U~'].map(k => reached || k[0] === 'U' ? k : k[0] + 0 + k.slice(1)) : [...plain, ...plain.slice(-1).map(k => k + '~')]) : [plain[0], plain[0] + '~']).map(k => flying ? (k.endsWith('~') ? k.slice(0, -1) : k + '~') : k) : flying ? plain.map(k => k + '~') : plain, dt = 1 / 240; if (!real) real = buildJump(clip, { turns: 2 }); const rec = real.read || (real.read = reader(real)), OUT = real.T + .32;
+  const [one, two] = plan(kind, o.seconds && o.seconds < (change ? 11 : 8.5) ? 1 : level, change), list = [...one.map(k => flying ? k + '~' : k), ...two.map(k => flying ? k : k + '~')], dt = 1 / 240; if (!real) real = buildJump(clip, { turns: 2 }); const rec = real.read || (real.read = reader(real)), OUT = real.T + .32;
   const inertia = (P, foot = 'L') => { const c = stand(P, foot, 0), h = hang(P); for (const q of 'LR') legIK(h, q, h.an[q], h.hint[q]); legIK(h, foot, sub(c.foot, c.hip), [0, 0, 1]); arms(h, P); let I = 0; for (const [m, p, k] of masses(h)) { const q = add(p, c.hip); I += m * (q[0] ** 2 + q[2] ** 2 + k); } return I; };
-  const I0 = inertia(POSE[sp.list[0]]), Iat = {}; for (const k of new Set(['swing', 'open', 'rise', 'U', ...list])) Iat[k] = inertia(POSE[k], k.endsWith('~') ? 'R' : 'L');
+  const I0 = inertia(POSE[one[0]]), Iat = {}; for (const k of new Set(['swing', 'open', 'rise', 'U', 'XA', 'XB', 'XA~', 'XB~', ...list])) Iat[k] = inertia(POSE[k], k.endsWith('~') ? 'R' : 'L');
   // Leave the recording while she is gliding on the left foot; the camel leaves earlier, before the free leg swings through.
   const B0 = !sp.via.length ? -.46 : -.4, TB = B0 - E0, recIn = t => rec(t <= TB ? E0 + t : B0 + .22 * (1 - Math.exp(-(t - TB) / .22)));
-  const keys = [[TB, 'in']]; let t = TB; for (const k of sp.via) { t += k === 'swing' ? .42 : .42; keys.push([t, k]); } const steps = []; if (flying) { const sit = kind === 'S'; steps.push([t + .02, .46, 'R', sit ? .30 : .24]); keys.push([t + .26, sit ? 'S~' : 'fly']); keys.push([t + .52, sit ? 'S~' : plain[0] === 'C' ? 'C0~' : 'open~']); t += .52 + .45; } else t += kind === 'U' ? 1.25 : sp.via.length ? .7 : .95; keys.push([t, list[0]]); const T3 = t;
+  const keys = [[TB, 'in']]; let t = TB; for (const k of sp.via) { t += k === 'swing' ? .42 : .42; keys.push([t, k]); } const steps = []; if (flying) { const sit = kind === 'S'; steps.push([t + .02, .46, 'R', sit ? .30 : .24]); keys.push([t + .26, sit ? 'S~' : 'fly']); keys.push([t + .52, sit ? 'S~' : kind === 'C' || kind === 'Co' ? 'C0~' : 'open~']); t += .52 + .45; } else t += kind === 'U' ? 1.25 : sp.via.length ? .7 : .95; keys.push([t, list[0]]); const T3 = t;
   // Pulling the weight in speeds her up. The square root allows for what is lost on the ice while she changes position.
-  const speed = (I, t) => Math.min(sp.rate * Math.sqrt(I0 / I), 4.8) * TAU * Math.exp(-Math.max(0, t - T3) / 40);
-  const spare = o.seconds ? Math.max(.9, (o.seconds - t - .95 * (list.length - 1) - (change ? .75 : 0) - (list[list.length - 1][0] === 'U' ? .5 : .85) - (real.END - OUT)) / list.length) : 0;
-  const holds = []; list.forEach((k, i) => { const n = list.length > 1 ? Math.max(3, Math.round(turns / 2)) : turns, d = spare || n * TAU / speed(Iat[k], t); holds.push([t, t + d, k, n]); keys.push([t + d, k]); t += d; if (i < list.length - 1) { const to = list[i + 1].endsWith('~') ? '~' : ''; if (k.endsWith('~') !== !!to) { t += .7; keys.push([t, 'rise' + (to ? '' : '~')]); steps.push([t, .3, to ? 'R' : 'L', 0]); t += .45; keys.push([t, 'rise' + to]); t += .55; } else t += .95; keys.push([t, list[i + 1]]); } });
+  // Where the real turning speed of a position was measured, that is the speed she gets.
+  const pull = I => Math.min(sp.rate * Math.sqrt(I0 / I), 4.8), tuned = k => POSE[k]?.rate ? POSE[k].rate / pull(Iat[k]) : 0, tune = t => { let a = null, b = null; for (const [q, k] of keys) { const v = tuned(k); if (!v) continue; if (q <= t) a = [q, v]; else { b = [q, v]; break; } } return !a && !b ? 1 : !a ? b[1] : !b ? a[1] : a[1] + (b[1] - a[1]) * smooth(t, a[0], b[0]); };
+  const speed = (I, t) => pull(I) * tune(t) * TAU, turn = k => Math.max(1.35, WAY[k]?.seconds ?? 0);   // never as hasty as the quickest skater
+  const spare = o.seconds ? Math.max(.9, (o.seconds - t - list.reduce((a, k, i) => a + (i && k.endsWith('~') === list[i - 1].endsWith('~') ? turn(list[i - 1] + '>' + k) : i ? 1.54 : 0), 0) - (list[list.length - 1][0] === 'U' ? .5 : .85) - (real.END - OUT)) / list.length) : 0;
+  const holds = []; list.forEach((k, i) => { const n = list.length > 1 ? Math.max(3, Math.round(turns / 2)) : turns, d = spare || n * TAU / speed(Iat[k], t); holds.push([t, t + d, k, n]); keys.push([t + d, k]); t += d; if (i < list.length - 1) { const to = list[i + 1].endsWith('~') ? '~' : ''; if (k.endsWith('~') !== !!to) { t += .55; keys.push([t, 'XA' + (to ? '' : '~')]); steps.push([t, .3, to ? 'R' : 'L', 0]); t += .34; keys.push([t, 'XB' + to]); t += .65; } else t += turn(k + '>' + list[i + 1]); keys.push([t, list[i + 1]]); } });
   const TE = t, on2 = list[list.length - 1].endsWith('~'); t += list[list.length - 1][0] === 'U' ? .5 : .85; keys.push([t, on2 ? 'rise~' : 'rise']); const TX = t; if (!on2) steps.push([TX, .3, 'R', 0]); const XB = .5, END = TX + real.END - OUT - .02, recOut = t => rec(OUT + Math.max(0, t - TX));
   keys.push([TX + XB, 'out']); const get = (k, t) => k === 'in' ? recIn(t) : k === 'out' ? recOut(t) : POSE[k];
   // Small movements that never quite stop: a slow sway of the ribs and arms while she holds a position
-  const alive = (P, t) => { const g = smooth(t, T3 - .3, T3 + .3) * (1 - smooth(t, TE - .1, TE + .3)); if (g <= 0 || P.grab > .5 || P.grabL > .5) return P; const w = (a, b, c) => Math.sin(t * a + c) * b * g, tilt = (d, x, y) => unit([d[0] + x, d[1] + y, d[2]]); return { ...P, h: P.h + w(2.3, .004, 0), arm: { L: P.arm.L.map((d, i) => tilt(d, w(1.9, .02, i), w(2.6, .035, i + .5))), R: P.arm.R.map((d, i) => tilt(d, w(2.1, .02, i + 2), w(2.4, .035, i + 1.7))) } }; };
-  const poseAt = t => { if (t <= TB) return recIn(t); if (t >= TX + XB) return recOut(t); let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= t) i++; const [a, p] = keys[i], [b, q] = keys[i + 1]; return alive(p === q ? POSE[p] : mix(get(p, t), get(q, t), (t - a) / (b - a), q === 'out' ? .05 : .16), t); };
+  const alive = (P, t) => { const g = smooth(t, T3 - .3, T3 + .3) * (1 - smooth(t, TE - .1, TE + .3)); if (g <= 0 || Math.max(...(P.grab || NONE), ...(P.grabL || NONE)) > .5) return P; const w = (a, b, c) => Math.sin(t * a + c) * b * g, tilt = (d, x, y) => unit([d[0] + x, d[1] + y, d[2]]); return { ...P, h: P.h + w(2.3, .004, 0), arm: { L: P.arm.L.map((d, i) => tilt(d, w(1.9, .02, i), w(2.6, .035, i + .5))), R: P.arm.R.map((d, i) => tilt(d, w(2.1, .02, i + 2), w(2.4, .035, i + 1.7))) } }; };
+  const poseAt = t => { if (t <= TB) return recIn(t); if (t >= TX + XB) return recOut(t); let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= t) i++; const [a, p] = keys[i], [b, q] = keys[i + 1]; if (p !== q && WAY[p + '>' + q]) { const w = WAY[p + '>' + q]; return along([POSE[p], ...w.poses, POSE[q]], (t - a) / (b - a)); } return alive(p === q ? POSE[p] : mix(get(p, t), get(q, t), (t - a) / (b - a), q === 'out' ? .05 : .16), t); };
   // Turn and travel, step by step: the recording's own until TB, then the glide tightens into the spin.
   const N = Math.ceil(END / dt) + 2, yaw = new Float64Array(N), rate = new Float64Array(N), X = new Float64Array(N), Z = new Float64Array(N), RX = new Float64Array(N), RZ = new Float64Array(N), D2 = (f, e) => { const d = f(e + .03) - f(e - .03); return Math.atan2(Math.sin(d), Math.cos(d)) / .06; };
   const yr = e => rec(e).yaw, vel = (e, k) => { const a = rec(e - .03), b = rec(e + .03), v = mul(sub(b.ball[k], a.ball[k]), 1 / .06); return turnY(v, -rec(e).yaw); }, r0 = D2(yr, B0), v0 = vel(B0, 'L'), W = .85; let I = I0, pin = 0;
@@ -133,7 +150,7 @@ export function build(o) {
   const tr = { L: [], R: [] }; for (let t = 0; t <= (o.lines === false ? -1 : END); t += 1 / 120) { const s = state(t); for (const k of 'LR') { const y = Math.min(...BLADE.map(q => s.pose.an[k][1] + on(s.pose.boot[k], q)[1])); if (y < .016) { const m = add(s.pose.an[k], on(s.pose.boot[k], BALL)); tr[k].push({ t, x: m[0] + s.x, z: m[2] + s.z }); } } }
   const strokes = []; for (const k of 'LR') { let s = []; const end = () => { if (s.length > 12) strokes.push({ foot: k, pts: s }); s = []; }; for (const p of tr[k]) { if (s.length && p.t - s[s.length - 1].t > .03) end(); s.push(p); } end(); }
   for (const s of strokes) s.pts.forEach((p, i) => { const a = s.pts[Math.max(0, i - 1)], b = s.pts[Math.min(s.pts.length - 1, i + 1)]; p.c = Math.atan2(b.x - a.x, b.z - a.z); });
-  let peak = 0; for (let i = 0; i < N; i++) peak = Math.max(peak, rate[i] / TAU); const h0 = holds[kind === 'B' ? 1 : 0];
+  let peak = 0; for (let i = 0; i < N; i++) peak = Math.max(peak, rate[i] / TAU); const h0 = holds[0];
   return { isSpin: true, hops: steps.filter(q => q[3]).map(([a, d]) => [a, a + d]), START: 0, END, T: TX, TB, T3, TE, TX, holds, strokes, state, peak, speeds: holds.map(([a, b]) => at(rate, (a + b) / 2) / TAU), slow: at(rate, (h0[0] + h0[1]) / 2) / TAU, turnsAll: (at(yaw, TX) - w0) / TAU, Iat, mid: (h0[0] + h0[1]) / 2 };
 }
 export { turnY, frame, aim, POSE, SPINS, hang, arms, legIK, stand, BALL };

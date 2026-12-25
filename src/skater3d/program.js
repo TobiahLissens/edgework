@@ -136,9 +136,9 @@ function cross0(kind, u, dir) {
   for (const k of side) { r.boot[k] = two(); r.hint[k] = vec(); r.arm[k] = [unit(vec()), unit(vec())]; const x = vec(), z = unit(vec()), px = unit(off(x, z)); r.palm[k] = [px, z, cross(px, z)]; r.give[k] = vec(); }
   // On the ice or off it, with a short moment in which the blade comes down or leaves
   side.forEach((k, n) => { const a = away[FOOT[n]]; let up = 0; if (a) { const L = (a[1] - a[0] + 1) % 1, q = (u - a[0] + 1) % 1; up = q < L ? smooth(q, 0, .06) * (1 - smooth(q, L - .06, L)) : 0; } r.firm[k] = 1 - up; r.ball[k][1] = Math.max(0, r.ball[k][1]) * up; });
-  // The arms are ours: the recorded skaters are warming down or already preparing a jump. The chest turns into the curve, the
-  // outside arm leads across the front and the inside arm lies along the circle behind.
-  { const a = (back ? -.3 : .42) * dir, q = Math.cos(a), w = Math.sin(a), m = back ? -dir : dir, inn = back ? side[1] : side[0], out = back ? side[0] : side[1]; r.rib = [add(mul(r.rib[0], q), r.rib[2], -w), r.rib[1], add(mul(r.rib[2], q), r.rib[0], w)];
+  // The arms are ours: every skater holds them differently, so there is no common movement to take over. The outside arm leads
+  // across the front and the inside arm lies along the circle behind.
+  { const m = back ? -dir : dir, inn = back ? side[1] : side[0], out = back ? side[0] : side[1];
     r.arm[inn] = [[.88 * m, -.22, -.30], [.92 * m, 0, -.20]].map(unit); r.arm[out] = [[-.70 * m, -.18, .64], [-.50 * m, .04, .86]].map(unit); for (const k of FOOT) { r.palm[k] = palmOf(r.arm[k][1]); r.give[k] = [0, 0, 0]; } }
   return r;
 }
@@ -149,7 +149,7 @@ const HELD = {}; for (const [k, P] of [['spiral', POSE.C], ['line', POSE.line]])
 export function reads(code, free) {
   if (free) return /spiral|arabesque/i.test(code) ? { kind: 'spiral' } : /bauer/i.test(code) ? { kind: 'bauer' } : /eagle/i.test(code) ? { kind: 'eagle' } : { kind: 'glide' };
   if (/^StSq|^StSpq/.test(code)) return { kind: 'steps' }; if (/^ChSq/.test(code)) return { kind: 'spiral', more: true };
-  const spin = /^(F)?(C)?(Co|U|S|C|L)Sp([1-4B])?/.exec(code); if (spin) return { kind: 'spin', spin: spin[3] === 'L' && +spin[4] >= 3 ? 'B' : spin[3], flying: !!spin[1], change: !!spin[2] };
+  const spin = /^(F)?(C)?(Co|U|S|C|L)Sp([1-4B])?/.exec(code); if (spin) return { kind: 'spin', spin: spin[3], level: spin[4] === 'B' ? 0 : +(spin[4] || 0), flying: !!spin[1], change: !!spin[2] };
   const jumps = code.split('+').map(p => p === 'Eu' ? { eu: true } : /^([1-5])(T|S|Lo|F|Lz|A)(e|!)?(q|<<|<)?/.exec(p)).filter(Boolean).map(m => m.eu ? m : { jump: m[2], turns: Math.min(4, +m[1]), edge: m[3] === 'e' ? 1 : 0, short: { q: .25, '<': .38, '<<': .55 }[m[4]] || 0 });
   return jumps.some(j => j.jump) ? { kind: 'jump', jumps } : { kind: 'glide' };
 }
@@ -162,7 +162,7 @@ export function reads(code, free) {
 export async function buildProgram(o, rest = async () => {}) {
   const { length, high } = o, built = o.cache || new Map(), late = [];
   const jumpClip = async j => { const name = j.jump + (j.jump === 'A' ? Math.min(2, j.turns) : j.turns > 2 ? 3 : 2), key = [name, j.turns, j.short, j.edge].join(); if (!built.has(key)) { const c = await o.clip(name); await rest(); built.set(key, clipOf(buildJump(c, { turns: j.turns, height: high[j.turns], short: j.short, wrongEdge: j.edge, lines: false }), 'jump')); await rest(); } return built.get(key); };
-  const spinClip = async ({ spin: kind, flying, change }, seconds) => { const key = [kind, flying, change, seconds.toFixed(1)].join(); if (!built.has(key)) { const c = await o.clip('A2'); await rest(); built.set(key, clipOf(buildSpin({ kind, flying, change, turns: 8, seconds, clip: c, lines: false }), 'spin')); await rest(); } return built.get(key); };
+  const spinClip = async ({ spin: kind, level, flying, change }, seconds) => { const key = [kind, level > 2, flying, change, seconds.toFixed(1)].join(); if (!built.has(key)) { const c = await o.clip('A2'); await rest(); built.set(key, clipOf(buildSpin({ kind, level, flying, change, turns: 8, seconds, clip: c, lines: false }), 'spin')); await rest(); } return built.get(key); };
 
   // 1. What happens when. Nodes are the places she must be at a set moment; notes say what she does on the way.
   const items = o.items.map((it, i) => ({ ...it, i, ...reads(it.code, it.free) })).sort((a, b) => a.t - b.t || a.i - b.i), nodes = [], notes = [], el = new Map();
@@ -288,7 +288,7 @@ export async function buildProgram(o, rest = async () => {}) {
   const settleHeight = r => { for (const k of FOOT) { const m = k === 'L' ? 1 : -1, an = sub(r.ball[k], on(r.boot[k], BALL)), top = Math.sqrt(Math.max(.2, (D.thigh + D.shin - .008) ** 2 - (an[0] - m * D.hip) ** 2 - an[2] ** 2)) + an[1]; if (top < r.h) r.h = lerp(r.h, top, smooth(r.firm[k], .1, .9)); } return r; };
   /** Crossovers: whole cycles from the first to the last moment of the stroke, leaning as the curve asks. */
   function crossing(r, s, T, lean) {
-    const n = Math.max(1, Math.round((s.t1 - s.t0 - .2) / 1.3)), u = clamp((T - s.t0 - .12) / (s.t1 - s.t0 - .12), 0, 1) * n, t = cross0(s.back ? 'back' : 'ahead', u, s.dir), face = t.turn + (s.back ? Math.PI : 0), ax = turnY([0, 0, 1], -face), left = turnY([1, 0, 0], -face), c = Math.cos(lean), q = Math.sin(lean);
+    const n = Math.max(1, Math.round((s.t1 - s.t0 - .2) / CROSS[s.back ? 'back' : 'ahead'].seconds)), u = clamp((T - s.t0 - .12) / (s.t1 - s.t0 - .12), 0, 1) * n, t = cross0(s.back ? 'back' : 'ahead', u, s.dir), face = t.turn + (s.back ? Math.PI : 0), ax = turnY([0, 0, 1], -face), left = turnY([1, 0, 0], -face), c = Math.cos(lean), q = Math.sin(lean);
     const tip = f => f.map(v => { const x = dot(v, left), y = v[1], z = dot(v, ax); return add(add([0, y * c - x * q, 0], left, x * c + y * q), ax, z); });
     for (const g of ['low', 'rib', 'head']) t[g] = tip(t[g]); for (const k of FOOT) t.ball[k] = add(t.ball[k], left, -Math.tan(lean) * .84);
     t.h -= .86 * (1 - c); t.x = r.x; t.z = r.z; t.yaw = r.yaw + t.turn; settleHeight(t);
